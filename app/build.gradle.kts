@@ -42,6 +42,12 @@ ksp {
 }
 
 dependencies {
+    // Actividad 3 - Servicio remoto
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.gson)
+    implementation(libs.okhttp.core)
+    testImplementation(libs.okhttp.mockwebserver)
+
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
