@@ -1,0 +1,101 @@
+package com.example.recordatoriocontextuales.data
+
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.recordatoriocontextuales.data.local.*
+import com.example.recordatoriocontextuales.data.remote.*
+import com.example.recordatoriocontextuales.data.sync.SincronizadorRecordatorios
+import com.example.recordatoriocontextuales.model.*
+import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SincronizadorRecordatoriosTest {
+    private lateinit var db: RecordatoriosDatabase
+    private lateinit var repo: RoomRecordatorioRepository
+    private lateinit var servidor: RecordatoriosApiSimulada
+    private lateinit var api: ApiConFallosSimulados
+    private lateinit var sync: SincronizadorRecordatorios
+
+    @Before fun preparar() {
+        db = Room.inMemoryDatabaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            RecordatoriosDatabase::class.java
+        ).build()
+        repo = RoomRecordatorioRepository(db)
+        servidor = RecordatoriosApiSimulada()
+        api = ApiConFallosSimulados(servidor)
+        sync = SincronizadorRecordatorios(db, api)
+    }
+
+    @After fun cerrar() { db.close() }
+
+    private suspend fun crear() = repo.crear("Prueba local", "", Categoria.Estudios, Prioridad.Alta)
+
+    @Test fun confirmaCreacion() = runBlocking {
+        val r = crear()
+        assertFalse(repo.obtenerPorId(r.id)!!.sincronizado)
+        assertEquals(1, sync.sincronizar().confirmadas)
+        assertTrue(db.operacionPendienteDao().obtenerTodas().isEmpty())
+        assertTrue(repo.obtenerPorId(r.id)!!.sincronizado)
+        assertEquals(r.id, servidor.obtenerPorId(r.id).body()?.id)
+    }
+
+    @Test fun procesaCrudEnOrden() = runBlocking {
+        val r = crear()
+        assertTrue(repo.actualizar(r.copy(titulo = "Titulo editado")))
+        assertTrue(repo.eliminar(r.id))
+        assertEquals(listOf("CREAR", "ACTUALIZAR", "ELIMINAR"),
+            db.operacionPendienteDao().obtenerTodas().map { it.tipo })
+        assertEquals(3, sync.sincronizar().confirmadas)
+        assertTrue(db.operacionPendienteDao().obtenerTodas().isEmpty())
+        assertNull(repo.obtenerPorId(r.id))
+        assertEquals(404, servidor.obtenerPorId(r.id).code())
+    }
+
+    @Test fun recuperaErroresTransitorios() = runBlocking {
+        val r = crear()
+        for (escenario in listOf(EscenarioRemoto.ERROR_500, EscenarioRemoto.TIMEOUT, EscenarioRemoto.SIN_CONEXION)) {
+            api.escenario = escenario
+            val resultado = sync.sincronizar()
+            assertTrue(resultado.reintentable)
+            assertEquals(0, resultado.confirmadas)
+            assertFalse(repo.obtenerPorId(r.id)!!.sincronizado)
+        }
+        assertEquals(3, db.operacionPendienteDao().obtenerTodas().single().intentos)
+        api.escenario = EscenarioRemoto.NORMAL
+        assertEquals(1, sync.sincronizar().confirmadas)
+        assertTrue(repo.obtenerPorId(r.id)!!.sincronizado)
+    }
+
+    @Test fun errorPermanenteNoReintenta() = runBlocking {
+        val r = crear()
+        api.escenario = EscenarioRemoto.ERROR_400
+        assertFalse(sync.sincronizar().reintentable)
+        api.escenario = EscenarioRemoto.NORMAL
+        assertEquals(0, sync.sincronizar().confirmadas)
+        val op = db.operacionPendienteDao().obtenerTodas().single()
+        assertEquals(1, op.intentos)
+        assertEquals("PERMANENTE: HTTP 400", op.ultimoError)
+        assertFalse(repo.obtenerPorId(r.id)!!.sincronizado)
+    }
+
+    @Test fun noMarcaSincronizadoConCambiosPendientes() = runBlocking {
+        val r = crear()
+        repo.actualizar(r.copy(titulo = "Titulo editado"))
+        val parcial = object : RecordatoriosApi by servidor {
+            override suspend fun actualizar(id: Int, recordatorio: RecordatorioDto): retrofit2.Response<RecordatorioDto> =
+                retrofit2.Response.error(500, "Fallo".toResponseBody())
+        }
+        assertEquals(1, SincronizadorRecordatorios(db, parcial).sincronizar().confirmadas)
+        assertFalse(repo.obtenerPorId(r.id)!!.sincronizado)
+        assertEquals("ACTUALIZAR", db.operacionPendienteDao().obtenerTodas().single().tipo)
+        assertEquals(1, sync.sincronizar().confirmadas)
+        assertTrue(repo.obtenerPorId(r.id)!!.sincronizado)
+        assertEquals("Titulo editado", servidor.obtenerPorId(r.id).body()?.titulo)
+    }
+}
