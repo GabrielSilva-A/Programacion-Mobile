@@ -1,0 +1,25 @@
+package com.example.recordatoriocontextuales.data.local
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface RecordatorioDao {
+    @Query("SELECT * FROM recordatorios ORDER BY id")
+    fun observarTodos(): Flow<List<RecordatorioEntity>>
+
+    @Query("SELECT * FROM recordatorios WHERE estado = :estado ORDER BY id")
+    fun observarPorEstado(estado: String): Flow<List<RecordatorioEntity>>
+
+    @Query("SELECT * FROM recordatorios WHERE id = :id")
+    suspend fun obtenerPorId(id: Int): RecordatorioEntity?
+
+    @Insert
+    suspend fun insertar(recordatorio: RecordatorioEntity): Long
+
+    @Update
+    suspend fun actualizar(recordatorio: RecordatorioEntity): Int
+
+    @Query("DELETE FROM recordatorios WHERE id = :id")
+    suspend fun eliminar(id: Int): Int
+}
