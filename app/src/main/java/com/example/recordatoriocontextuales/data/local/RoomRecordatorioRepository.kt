@@ -1,11 +1,17 @@
 package com.example.recordatoriocontextuales.data.local
 
+import androidx.room.withTransaction
+import com.google.gson.Gson
+import com.example.recordatoriocontextuales.data.remote.toDto
 import com.example.recordatoriocontextuales.data.RecordatorioRepository
 import com.example.recordatoriocontextuales.model.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-class RoomRecordatorioRepository(private val dao: RecordatorioDao) : RecordatorioRepository {
+class RoomRecordatorioRepository(private val database: RecordatoriosDatabase) : RecordatorioRepository {
+    private val dao = database.recordatorioDao()
+    private val pendientes = database.operacionPendienteDao()
+    private val gson = Gson()
     override fun observarTodos() = dao.observarTodos().map { registros -> registros.map { it.toDomain() } }
 
     override fun observarPorEstado(estado: EstadoRecordatorio) =
@@ -22,17 +28,32 @@ class RoomRecordatorioRepository(private val dao: RecordatorioDao) : Recordatori
         val entidad = RecordatorioEntity(titulo = limpio, descripcion = descripcion,
             categoria = categoria.etiqueta, prioridad = prioridad.etiqueta,
             estado = EstadoRecordatorio.Pendiente.etiqueta)
-        val id = dao.insertar(entidad)
-        check(id in 1L..Int.MAX_VALUE.toLong()) { "Identificador fuera de rango" }
-        return entidad.copy(id = id.toInt()).toDomain()
+        return database.withTransaction {
+            val id = dao.insertar(entidad)
+            check(id in 1L..Int.MAX_VALUE.toLong()) { "Identificador fuera de rango" }
+            val creado = entidad.copy(id = id.toInt()).toDomain()
+            pendientes.insertar(OperacionPendienteEntity(recordatorioId = creado.id,
+                tipo = TipoOperacion.CREAR.name, contenido = gson.toJson(creado.toDto())))
+            creado
+        }
     }
 
     override suspend fun actualizar(recordatorio: Recordatorio): Boolean {
         val titulo = recordatorio.titulo.trim()
         require(titulo.length >= 4) { "El título debe tener al menos 4 caracteres" }
         require(recordatorio.descripcion.length <= 200) { "La descripción no puede superar los 200 caracteres" }
-        return dao.actualizar(recordatorio.copy(titulo = titulo, sincronizado = false).toEntity()) == 1
+        val actualizado = recordatorio.copy(titulo = titulo, sincronizado = false)
+        return database.withTransaction {
+            if (dao.actualizar(actualizado.toEntity()) != 1) return@withTransaction false
+            pendientes.insertar(OperacionPendienteEntity(recordatorioId = actualizado.id,
+                tipo = TipoOperacion.ACTUALIZAR.name, contenido = gson.toJson(actualizado.toDto())))
+            true
+        }
     }
 
-    override suspend fun eliminar(id: Int): Boolean = dao.eliminar(id) == 1
+    override suspend fun eliminar(id: Int): Boolean = database.withTransaction {
+        if (dao.eliminar(id) != 1) return@withTransaction false
+        pendientes.insertar(OperacionPendienteEntity(recordatorioId = id, tipo = TipoOperacion.ELIMINAR.name))
+        true
+    }
 }

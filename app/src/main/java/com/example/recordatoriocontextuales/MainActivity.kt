@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
         val factory = viewModelFactory {
             initializer {
                 RecordatoriosViewModel(RoomRecordatorioRepository(
-                    RecordatoriosDatabase.obtener(applicationContext).recordatorioDao()
+                    RecordatoriosDatabase.obtener(applicationContext)
                 ))
             }
         }
