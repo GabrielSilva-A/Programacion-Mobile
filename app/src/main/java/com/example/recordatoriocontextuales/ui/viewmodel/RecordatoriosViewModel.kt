@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.recordatoriocontextuales.data.InMemoryRecordatorioRepository
 import com.example.recordatoriocontextuales.data.RecordatorioRepository
+import com.example.recordatoriocontextuales.model.Recordatorio
+import com.example.recordatoriocontextuales.model.EstadoRecordatorio
 import com.example.recordatoriocontextuales.model.Categoria
 import com.example.recordatoriocontextuales.model.Prioridad
 import com.example.recordatoriocontextuales.ui.state.CreacionUiState
@@ -25,6 +27,11 @@ class RecordatoriosViewModel(
     val creacion = _creacion.asStateFlow()
     private val _detalle = MutableStateFlow<DetalleUiState>(DetalleUiState.Inicial)
     val detalle = _detalle.asStateFlow()
+    private val _operacion = MutableStateFlow<OperacionCrudUiState>(OperacionCrudUiState.Inicial)
+    val operacion = _operacion.asStateFlow()
+    private val _filtroEstado = MutableStateFlow<EstadoRecordatorio?>(null)
+    val filtroEstado = _filtroEstado.asStateFlow()
+
     private var cargaLista: Job? = null
     private var cargaDetalle: Job? = null
 
@@ -35,7 +42,8 @@ class RecordatoriosViewModel(
         _lista.value = ListaUiState.Cargando
         cargaLista = viewModelScope.launch {
             try {
-                repositorio.observarTodos().collect { datos ->
+                val flujo = _filtroEstado.value?.let { repositorio.observarPorEstado(it) } ?: repositorio.observarTodos()
+                flujo.collect { datos ->
                     _lista.value = if (datos.isEmpty()) ListaUiState.Vacia else ListaUiState.Datos(datos)
                 }
             } catch (e: CancellationException) {
@@ -95,4 +103,57 @@ class RecordatoriosViewModel(
             }
         }
     }
+
+    fun filtrarPorEstado(estado: EstadoRecordatorio?) {
+        _filtroEstado.value = estado
+        cargarLista()
+    }
+
+    fun reiniciarOperacion() {
+        if (_operacion.value != OperacionCrudUiState.Procesando) {
+            _operacion.value = OperacionCrudUiState.Inicial
+        }
+    }
+
+    fun actualizarRecordatorio(recordatorio: Recordatorio) =
+        ejecutarOperacion(recordatorio.id, false) { repositorio.actualizar(recordatorio) }
+
+    fun cambiarEstado(recordatorio: Recordatorio, estado: EstadoRecordatorio) =
+        actualizarRecordatorio(recordatorio.copy(estado = estado))
+
+    fun eliminarRecordatorio(id: Int) =
+        ejecutarOperacion(id, true) { repositorio.eliminar(id) }
+
+    private fun ejecutarOperacion(id: Int, eliminar: Boolean, accion: suspend () -> Boolean) {
+        if (_operacion.value == OperacionCrudUiState.Procesando) return
+        _operacion.value = OperacionCrudUiState.Procesando
+        viewModelScope.launch {
+            try {
+                if (!accion()) {
+                    _operacion.value = OperacionCrudUiState.Error("El recordatorio no existe")
+                    return@launch
+                }
+                cargarLista()
+                val actual = _detalle.value
+                if (actual is DetalleUiState.Datos && actual.recordatorio.id == id) {
+                    if (eliminar) _detalle.value = DetalleUiState.NoEncontrado
+                    else cargarDetalle(id)
+                }
+                _operacion.value = OperacionCrudUiState.Exito(id, eliminar)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                _operacion.value = OperacionCrudUiState.Error(e.message ?: "Datos inválidos")
+            } catch (e: Exception) {
+                _operacion.value = OperacionCrudUiState.Error("No se pudo completar la operación")
+            }
+        }
+    }
+}
+
+sealed interface OperacionCrudUiState {
+    data object Inicial : OperacionCrudUiState
+    data object Procesando : OperacionCrudUiState
+    data class Exito(val id: Int, val eliminado: Boolean) : OperacionCrudUiState
+    data class Error(val mensaje: String) : OperacionCrudUiState
 }
