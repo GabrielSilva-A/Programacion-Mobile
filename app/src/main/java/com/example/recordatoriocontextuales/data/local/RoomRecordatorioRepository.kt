@@ -12,6 +12,9 @@ class RoomRecordatorioRepository(private val database: RecordatoriosDatabase) : 
     private val dao = database.recordatorioDao()
     private val pendientes = database.operacionPendienteDao()
     private val gson = Gson()
+    override fun observarErroresSincronizacion() = pendientes.observarTodas().map { operaciones ->
+        operaciones.mapNotNull { op -> op.ultimoError?.let { op.recordatorioId to it } }.toMap()
+    }
     override fun observarTodos() = dao.observarTodos().map { registros -> registros.map { it.toDomain() } }
 
     override fun observarPorEstado(estado: EstadoRecordatorio) =

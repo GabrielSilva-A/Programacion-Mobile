@@ -33,6 +33,7 @@ fun ListaRecordatoriosRoute(
     onConfiguracion: (() -> Unit)? = null
 ) {
     val estado by viewModel.lista.collectAsStateWithLifecycle()
+    val errores by viewModel.erroresSincronizacion.collectAsStateWithLifecycle()
     ListaRecordatorios(
         estado = if (estado is ListaUiState.Datos) {
             val visibles = aplicarPreferencias((estado as ListaUiState.Datos).recordatorios, preferencias)
@@ -42,7 +43,8 @@ fun ListaRecordatoriosRoute(
         modifier = modifier,
         onCrear = onCrear,
         onDetalle = onDetalle,
-        onConfiguracion = onConfiguracion
+        onConfiguracion = onConfiguracion,
+        erroresSincronizacion = errores
     )
 }
 
@@ -53,7 +55,8 @@ fun ListaRecordatorios(
     modifier: Modifier = Modifier,
     onCrear: (() -> Unit)? = null,
     onDetalle: ((Int) -> Unit)? = null,
-    onConfiguracion: (() -> Unit)? = null
+    onConfiguracion: (() -> Unit)? = null,
+    erroresSincronizacion: Map<Int, String> = emptyMap()
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         if (onConfiguracion != null) TextButton(onClick = onConfiguracion, modifier = Modifier.align(Alignment.End)) { Text("Configuración") }
@@ -80,7 +83,8 @@ fun ListaRecordatorios(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(items = estado.recordatorios, key = { it.id }) { recordatorio ->
-                        TarjetaRecordatorio(recordatorio, onClick = onDetalle?.let { abrir -> { abrir(recordatorio.id) } })
+                        TarjetaRecordatorio(recordatorio, onClick = onDetalle?.let { abrir -> { abrir(recordatorio.id) } },
+                            errorSincronizacion = erroresSincronizacion[recordatorio.id])
                     }
                 }
             }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 interface RecordatorioRepository {
+    fun observarErroresSincronizacion(): Flow<Map<Int, String>> = kotlinx.coroutines.flow.flowOf(emptyMap())
     fun observarPorEstado(estado: EstadoRecordatorio): Flow<List<Recordatorio>> =
         observarTodos().map { lista -> lista.filter { it.estado == estado } }
     suspend fun actualizar(recordatorio: Recordatorio): Boolean

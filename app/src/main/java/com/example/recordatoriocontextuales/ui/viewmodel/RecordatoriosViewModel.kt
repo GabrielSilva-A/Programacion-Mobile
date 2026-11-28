@@ -16,11 +16,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class RecordatoriosViewModel(
     private val repositorio: RecordatorioRepository = InMemoryRecordatorioRepository()
 ) : ViewModel() {
+    val erroresSincronizacion = repositorio.observarErroresSincronizacion()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
     private val _lista = MutableStateFlow<ListaUiState>(ListaUiState.Cargando)
     val lista = _lista.asStateFlow()
     private val _creacion = MutableStateFlow(CreacionUiState())

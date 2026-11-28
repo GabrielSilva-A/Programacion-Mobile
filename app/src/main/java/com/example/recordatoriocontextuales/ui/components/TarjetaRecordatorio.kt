@@ -15,7 +15,7 @@ import com.example.recordatoriocontextuales.model.Prioridad
 import com.example.recordatoriocontextuales.model.Recordatorio
 
 @Composable
-fun TarjetaRecordatorio(recordatorio: Recordatorio, onClick: (() -> Unit)? = null) {
+fun TarjetaRecordatorio(recordatorio: Recordatorio, onClick: (() -> Unit)? = null, errorSincronizacion: String? = null) {
 
     val estilo = ReminderData.estiloCategoria[recordatorio.categoria]
 
@@ -68,6 +68,18 @@ fun TarjetaRecordatorio(recordatorio: Recordatorio, onClick: (() -> Unit)? = nul
                 Text(
                     text = "Estado: ${recordatorio.estado.etiqueta}"
                 )
+                val mensajeSync = when {
+                    errorSincronizacion?.startsWith("PERMANENTE:") == true -> "Error de sincronización: requiere revisión"
+                    errorSincronizacion != null -> "Requiere nuevo intento"
+                    recordatorio.sincronizado -> "Sincronizado"
+                    else -> "Pendiente de sincronización"
+                }
+                Text(mensajeSync, style = MaterialTheme.typography.bodySmall,
+                    color = when {
+                        errorSincronizacion != null -> MaterialTheme.colorScheme.error
+                        recordatorio.sincronizado -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.tertiary
+                    })
             }
         }
     }
