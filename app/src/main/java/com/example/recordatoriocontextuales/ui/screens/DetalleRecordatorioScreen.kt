@@ -33,10 +33,15 @@ fun DetalleRecordatorioRoute(
     val estado by viewModel.detalle.collectAsStateWithLifecycle()
     val operacion by viewModel.operacion.collectAsStateWithLifecycle()
     var editando by remember(id) { mutableStateOf(false) }
+    var eliminando by remember(id) { mutableStateOf(false) }
     var mensaje by remember(id) { mutableStateOf<String?>(null) }
     LaunchedEffect(operacion, id) {
         val resultado = operacion
-        if (editando && resultado is OperacionCrudUiState.Exito && resultado.id == id && !resultado.eliminado) {
+        if (resultado is OperacionCrudUiState.Exito && resultado.id == id && resultado.eliminado) {
+            eliminando = false
+            viewModel.reiniciarOperacion()
+            onVolver()
+        } else if (editando && resultado is OperacionCrudUiState.Exito && resultado.id == id && !resultado.eliminado) {
             editando = false
             mensaje = "Recordatorio actualizado"
             viewModel.reiniciarOperacion()
@@ -57,7 +62,35 @@ fun DetalleRecordatorioRoute(
     } else {
         DetalleRecordatorioScreen(visible, { viewModel.cargarDetalle(id) }, onVolver, modifier,
             onEditar = { viewModel.reiniciarOperacion(); mensaje = null; editando = true },
-            mensaje = mensaje)
+            mensaje = mensaje,
+            onEliminar = { viewModel.reiniciarOperacion(); eliminando = true },
+            ocupado = operacion == OperacionCrudUiState.Procesando)
+        if (eliminando) {
+            val ocupado = operacion == OperacionCrudUiState.Procesando
+            AlertDialog(
+                onDismissRequest = { if (!ocupado) { eliminando = false; viewModel.reiniciarOperacion() } },
+                title = { Text("Eliminar recordatorio") },
+                text = {
+                    Column {
+                        Text("¿Querés eliminar este recordatorio? Esta acción no se puede deshacer.")
+                        val resultado = operacion
+                        if (resultado is OperacionCrudUiState.Error) {
+                            Text(resultado.mensaje, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.eliminarRecordatorio(id) }, enabled = !ocupado) {
+                        Text(if (ocupado) "Eliminando..." else "Eliminar", color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { eliminando = false; viewModel.reiniciarOperacion() }, enabled = !ocupado) {
+                        Text("Cancelar")
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -68,7 +101,9 @@ fun DetalleRecordatorioScreen(
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
     onEditar: (() -> Unit)? = null,
-    mensaje: String? = null
+    mensaje: String? = null,
+    onEliminar: (() -> Unit)? = null,
+    ocupado: Boolean = false
 ) {
     Column(modifier.fillMaxSize().padding(16.dp)) {
         Text("Detalle del recordatorio", style = MaterialTheme.typography.headlineMedium)
@@ -86,9 +121,15 @@ fun DetalleRecordatorioScreen(
         }
         mensaje?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         if (estado is DetalleUiState.Datos && onEditar != null) {
-            Button(onClick = onEditar, modifier = Modifier.fillMaxWidth()) { Text("Editar recordatorio") }
+            Button(onClick = onEditar, enabled = !ocupado, modifier = Modifier.fillMaxWidth()) { Text("Editar recordatorio") }
         }
-        OutlinedButton(onClick = onVolver, modifier = Modifier.fillMaxWidth()) {
+        if (estado is DetalleUiState.Datos && onEliminar != null) {
+            OutlinedButton(onClick = onEliminar, enabled = !ocupado, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Text("Eliminar recordatorio")
+            }
+        }
+        OutlinedButton(onClick = onVolver, enabled = !ocupado, modifier = Modifier.fillMaxWidth()) {
             Text("Volver al listado")
         }
     }
