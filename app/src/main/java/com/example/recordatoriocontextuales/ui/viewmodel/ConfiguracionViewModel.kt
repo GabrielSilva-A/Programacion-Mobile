@@ -1,6 +1,7 @@
 package com.example.recordatoriocontextuales.ui.viewmodel
 
 import android.app.Application
+import com.example.recordatoriocontextuales.data.sync.RepositorioSincronizacion
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.recordatoriocontextuales.data.preferences.PreferenciasRepository
@@ -11,6 +12,28 @@ import kotlinx.coroutines.launch
 
 class ConfiguracionViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = PreferenciasRepository(application)
+    private val sincronizacion = RepositorioSincronizacion.obtener(application)
+    val pendientes = sincronizacion.pendientes.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    private val _sincronizando = MutableStateFlow(false)
+    val sincronizando = _sincronizando.asStateFlow()
+    private val _mensajeSync = MutableStateFlow<String?>(null)
+    val mensajeSync = _mensajeSync.asStateFlow()
+
+    fun sincronizarAhora() {
+        if (_sincronizando.value) return
+        _sincronizando.value = true
+        _mensajeSync.value = null
+        viewModelScope.launch {
+            try {
+                val resultado = sincronizacion.sincronizar()
+                _mensajeSync.value = resultado.error?.let {
+                    "Confirmadas: ${resultado.confirmadas}. Error: $it. Los cambios siguen guardados."
+                } ?: "Operaciones confirmadas: ${resultado.confirmadas}"
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _mensajeSync.value = "No se pudo sincronizar. Los datos locales se conservan." }
+            finally { _sincronizando.value = false }
+        }
+    }
     val preferencias = repo.preferencias.stateIn(viewModelScope, SharingStarted.Eagerly, PreferenciasUsuario())
     private val _error = MutableStateFlow<String?>(null)
     val error = _error.asStateFlow()

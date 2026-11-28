@@ -17,9 +17,13 @@ fun ConfiguracionRoute(viewModel: ConfiguracionViewModel, onVolver: () -> Unit) 
     val preferencias by viewModel.preferencias.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val guardando by viewModel.guardando.collectAsStateWithLifecycle()
+    val pendientes by viewModel.pendientes.collectAsStateWithLifecycle()
+    val sincronizando by viewModel.sincronizando.collectAsStateWithLifecycle()
+    val mensajeSync by viewModel.mensajeSync.collectAsStateWithLifecycle()
     ConfiguracionScreen(preferencias, viewModel::cambiarModoOscuro,
         viewModel::cambiarMostrarCompletados, viewModel::cambiarOrden, onVolver,
-        error = error, guardando = guardando)
+        error = error, guardando = guardando, pendientes = pendientes,
+        sincronizando = sincronizando, mensajeSync = mensajeSync, onSincronizar = viewModel::sincronizarAhora)
 }
 
 @Composable
@@ -31,7 +35,11 @@ fun ConfiguracionScreen(
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
     error: String? = null,
-    guardando: Boolean = false
+    guardando: Boolean = false,
+    pendientes: Int = 0,
+    sincronizando: Boolean = false,
+    mensajeSync: String? = null,
+    onSincronizar: (() -> Unit)? = null
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -53,6 +61,18 @@ fun ConfiguracionScreen(
         }
         if (guardando) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (onSincronizar != null) {
+            HorizontalDivider()
+            Text("Sincronización", style = MaterialTheme.typography.titleLarge)
+            Text("Servicio remoto simulado")
+            Text("Operaciones pendientes: $pendientes")
+            Button(onClick = onSincronizar, enabled = !sincronizando && pendientes > 0,
+                modifier = Modifier.fillMaxWidth()) {
+                Text(if (sincronizando) "Sincronizando..." else "Sincronizar ahora")
+            }
+            if (sincronizando) LinearProgressIndicator(Modifier.fillMaxWidth())
+            mensajeSync?.let { Text(it) }
+        }
         OutlinedButton(onClick = onVolver, enabled = !guardando) { Text("Volver al listado") }
     }
 }
