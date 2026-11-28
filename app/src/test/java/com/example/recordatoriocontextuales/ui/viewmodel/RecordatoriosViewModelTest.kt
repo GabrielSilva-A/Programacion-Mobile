@@ -38,9 +38,9 @@ class RecordatoriosViewModelTest {
         val base = InMemoryRecordatorioRepository(demoraMs = 0)
         var fallar = true
         val repo = object : RecordatorioRepository by base {
-            override suspend fun obtenerTodos(): List<Recordatorio> {
+            override fun observarTodos(): kotlinx.coroutines.flow.Flow<List<Recordatorio>> = kotlinx.coroutines.flow.flow {
                 if (fallar) error("Fallo simulado")
-                return base.obtenerTodos()
+                emit(base.obtenerTodos())
             }
         }
         val vm = RecordatoriosViewModel(repo)
