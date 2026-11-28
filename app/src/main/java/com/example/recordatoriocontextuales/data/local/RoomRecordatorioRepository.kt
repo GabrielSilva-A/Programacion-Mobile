@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.map
 class RoomRecordatorioRepository(private val dao: RecordatorioDao) : RecordatorioRepository {
     override fun observarTodos() = dao.observarTodos().map { registros -> registros.map { it.toDomain() } }
 
-    fun observarPorEstado(estado: EstadoRecordatorio) =
+    override fun observarPorEstado(estado: EstadoRecordatorio) =
         dao.observarPorEstado(estado.etiqueta).map { registros -> registros.map { it.toDomain() } }
 
     override suspend fun obtenerTodos(): List<Recordatorio> = observarTodos().first()
@@ -27,8 +27,12 @@ class RoomRecordatorioRepository(private val dao: RecordatorioDao) : Recordatori
         return entidad.copy(id = id.toInt()).toDomain()
     }
 
-    suspend fun actualizar(recordatorio: Recordatorio): Boolean =
-        dao.actualizar(recordatorio.copy(sincronizado = false).toEntity()) == 1
+    override suspend fun actualizar(recordatorio: Recordatorio): Boolean {
+        val titulo = recordatorio.titulo.trim()
+        require(titulo.length >= 4) { "El título debe tener al menos 4 caracteres" }
+        require(recordatorio.descripcion.length <= 200) { "La descripción no puede superar los 200 caracteres" }
+        return dao.actualizar(recordatorio.copy(titulo = titulo, sincronizado = false).toEntity()) == 1
+    }
 
-    suspend fun eliminar(id: Int): Boolean = dao.eliminar(id) == 1
+    override suspend fun eliminar(id: Int): Boolean = dao.eliminar(id) == 1
 }

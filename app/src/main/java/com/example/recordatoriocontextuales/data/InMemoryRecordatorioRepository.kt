@@ -60,4 +60,22 @@ class InMemoryRecordatorioRepository(
             nuevo
         }
     }
+    override suspend fun actualizar(recordatorio: Recordatorio): Boolean {
+        val titulo = recordatorio.titulo.trim()
+        require(titulo.length >= 4) { "El título debe tener al menos 4 caracteres" }
+        require(recordatorio.descripcion.length <= 200) { "La descripción no puede superar los 200 caracteres" }
+        delay(demora)
+        return mutex.withLock {
+            val indice = recordatorios.indexOfFirst { it.id == recordatorio.id }
+            if (indice == -1) false else {
+                recordatorios[indice] = recordatorio.copy(titulo = titulo, sincronizado = false)
+                true
+            }
+        }
+    }
+
+    override suspend fun eliminar(id: Int): Boolean {
+        delay(demora)
+        return mutex.withLock { recordatorios.removeAll { it.id == id } }
+    }
 }

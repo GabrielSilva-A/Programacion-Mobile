@@ -4,7 +4,15 @@ import com.example.recordatoriocontextuales.model.Categoria
 import com.example.recordatoriocontextuales.model.Prioridad
 import com.example.recordatoriocontextuales.model.Recordatorio
 
+import com.example.recordatoriocontextuales.model.EstadoRecordatorio
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
 interface RecordatorioRepository {
+    fun observarPorEstado(estado: EstadoRecordatorio): Flow<List<Recordatorio>> =
+        observarTodos().map { lista -> lista.filter { it.estado == estado } }
+    suspend fun actualizar(recordatorio: Recordatorio): Boolean
+    suspend fun eliminar(id: Int): Boolean
     fun observarTodos(): kotlinx.coroutines.flow.Flow<List<Recordatorio>> =
         kotlinx.coroutines.flow.flow { emit(obtenerTodos()) }
     suspend fun obtenerTodos(): List<Recordatorio>
