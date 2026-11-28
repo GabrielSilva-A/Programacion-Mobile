@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class RoomRecordatorioRepository(private val dao: RecordatorioDao) : RecordatorioRepository {
-    fun observarTodos() = dao.observarTodos().map { registros -> registros.map { it.toDomain() } }
+    override fun observarTodos() = dao.observarTodos().map { registros -> registros.map { it.toDomain() } }
 
     fun observarPorEstado(estado: EstadoRecordatorio) =
         dao.observarPorEstado(estado.etiqueta).map { registros -> registros.map { it.toDomain() } }

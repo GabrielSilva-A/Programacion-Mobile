@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 class RecordatoriosViewModel(
@@ -34,8 +35,9 @@ class RecordatoriosViewModel(
         _lista.value = ListaUiState.Cargando
         cargaLista = viewModelScope.launch {
             try {
-                val datos = repositorio.obtenerTodos()
-                _lista.value = if (datos.isEmpty()) ListaUiState.Vacia else ListaUiState.Datos(datos)
+                repositorio.observarTodos().collect { datos ->
+                    _lista.value = if (datos.isEmpty()) ListaUiState.Vacia else ListaUiState.Datos(datos)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
