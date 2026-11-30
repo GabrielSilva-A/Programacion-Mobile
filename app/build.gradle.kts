@@ -6,9 +6,9 @@ plugins {
 
 val remoteBaseUrl = providers.gradleProperty("recordatoriosRemoteBaseUrl").orElse("").get()
 require(remoteBaseUrl.isEmpty() || (
-    remoteBaseUrl.startsWith("https://") && remoteBaseUrl.endsWith("/") &&
+    (remoteBaseUrl.startsWith("https://") || remoteBaseUrl == "http://10.0.2.2:8080/") && remoteBaseUrl.endsWith("/") &&
     remoteBaseUrl.none { it.isWhitespace() || it == '"' || it == '\\' }
-)) { "recordatoriosRemoteBaseUrl debe ser una URL HTTPS terminada en /" }
+)) { "recordatoriosRemoteBaseUrl debe ser HTTPS terminada en / o http://10.0.2.2:8080/" }
 
 android {
     namespace = "com.example.recordatoriocontextuales"

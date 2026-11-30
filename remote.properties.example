@@ -1,3 +1,5 @@
-# Copiar el valor como propiedad Gradle -P, no contiene credenciales.
-# Solo QA; Debug conserva el servidor simulado.
+# Propiedad Gradle -P, solo QA; Debug conserva el simulador.
 # recordatoriosRemoteBaseUrl=https://example.invalid/api/
+# Para el emulador Android con tools/servidor_qa.py:
+# recordatoriosRemoteBaseUrl=http://10.0.2.2:8080/
+# El servidor de prueba conserva datos solo mientras esta ejecutandose.
