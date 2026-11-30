@@ -19,7 +19,10 @@ object RetrofitClient {
     fun crearApi(baseUrl: String, client: OkHttpClient = httpClient): RecordatoriosApi =
         Retrofit.Builder()
             .baseUrl(baseUrl)
-            .client(client)
+            .client(if (baseUrl == "http://10.0.2.2:8080/") client.newBuilder()
+                .addInterceptor { chain ->
+                    chain.proceed(chain.request().newBuilder().header("Connection", "close").build())
+                }.build() else client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(RecordatoriosApi::class.java)

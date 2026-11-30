@@ -23,7 +23,7 @@ fun ConfiguracionRoute(viewModel: ConfiguracionViewModel, onVolver: () -> Unit) 
     ConfiguracionScreen(preferencias, viewModel::cambiarModoOscuro,
         viewModel::cambiarMostrarCompletados, viewModel::cambiarOrden, onVolver,
         error = error, guardando = guardando, pendientes = pendientes,
-        sincronizando = sincronizando, mensajeSync = mensajeSync, onSincronizar = viewModel::sincronizarAhora)
+        sincronizando = sincronizando, mensajeSync = mensajeSync, onSincronizar = viewModel::sincronizarAhora, servicioRemoto = viewModel.servicioRemoto)
 }
 
 @Composable
@@ -39,7 +39,8 @@ fun ConfiguracionScreen(
     pendientes: Int = 0,
     sincronizando: Boolean = false,
     mensajeSync: String? = null,
-    onSincronizar: (() -> Unit)? = null
+    onSincronizar: (() -> Unit)? = null,
+    servicioRemoto: String = "Servicio remoto simulado"
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -64,9 +65,9 @@ fun ConfiguracionScreen(
         if (onSincronizar != null) {
             HorizontalDivider()
             Text("Sincronización", style = MaterialTheme.typography.titleLarge)
-            Text("Servicio remoto simulado")
+            Text(servicioRemoto)
             Text("Operaciones pendientes: $pendientes")
-            Button(onClick = onSincronizar, enabled = !sincronizando && pendientes > 0,
+            Button(onClick = onSincronizar, enabled = !sincronizando,
                 modifier = Modifier.fillMaxWidth()) {
                 Text(if (sincronizando) "Sincronizando..." else "Sincronizar ahora")
             }

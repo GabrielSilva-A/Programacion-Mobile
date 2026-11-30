@@ -1,6 +1,7 @@
 package com.example.recordatoriocontextuales.ui.viewmodel
 
 import android.app.Application
+import com.example.recordatoriocontextuales.data.remote.ConfiguracionRemota
 import com.example.recordatoriocontextuales.data.remote.ResultadoRemoto
 import com.example.recordatoriocontextuales.data.sync.RepositorioSincronizacion
 import androidx.lifecycle.AndroidViewModel
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 class ConfiguracionViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = PreferenciasRepository(application)
     private val sincronizacion = RepositorioSincronizacion.obtener(application)
+    val servicioRemoto = if (ConfiguracionRemota.usaHttp) "Servicio remoto HTTP (Retrofit)" else "Servicio remoto simulado"
     val pendientes = sincronizacion.pendientes.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
     private val _sincronizando = MutableStateFlow(false)
     val sincronizando = _sincronizando.asStateFlow()
@@ -30,11 +32,11 @@ class ConfiguracionViewModel(application: Application) : AndroidViewModel(applic
                 _mensajeSync.value = resultado.error?.let {
                     "Confirmadas: ${resultado.confirmadas}. Error: $it. Los cambios siguen guardados."
                 } ?: when (val consulta = sincronizacion.consultarRemoto()) {
-                    is ResultadoRemoto.Exito -> "Operaciones confirmadas: ${resultado.confirmadas}"
+                    is ResultadoRemoto.Exito -> "Operaciones confirmadas: ${resultado.confirmadas}. Consulta exitosa: ${consulta.datos ?: 0} registros."
                     is ResultadoRemoto.ErrorHttp -> "Confirmadas: ${resultado.confirmadas}. Consulta HTTP ${consulta.codigo}. Datos locales conservados."
-                    ResultadoRemoto.Timeout -> "Consulta: Timeout. Datos locales conservados."
-                    ResultadoRemoto.ErrorConexion -> "Consulta: Sin conexion. Datos locales conservados."
-                    ResultadoRemoto.DatosInvalidos -> "Consulta: Datos invalidos. Datos locales conservados."
+                    ResultadoRemoto.Timeout -> "Confirmadas: ${resultado.confirmadas}. Consulta: Timeout. Datos locales conservados."
+                    ResultadoRemoto.ErrorConexion -> "Confirmadas: ${resultado.confirmadas}. Consulta: Sin conexion. Datos locales conservados."
+                    ResultadoRemoto.DatosInvalidos -> "Confirmadas: ${resultado.confirmadas}. Consulta: Datos invalidos. Datos locales conservados."
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { _mensajeSync.value = "No se pudo sincronizar. Los datos locales se conservan." }
