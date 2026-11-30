@@ -20,7 +20,15 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Keep instrumented test installs separate from the regular app.
+    testBuildType = "testing"
+
     buildTypes {
+        create("testing") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".testing"
+            matchingFallbacks += listOf("debug")
+        }
         release {
             optimization {
                 enable = true
@@ -76,4 +84,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    add("testingImplementation", libs.androidx.compose.ui.test.manifest)
+    add("testingImplementation", libs.androidx.compose.ui.tooling)
 }
