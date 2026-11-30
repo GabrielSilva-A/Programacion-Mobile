@@ -101,8 +101,12 @@ class SincronizadorRecordatorios(
     }
 
     /** Fusiona datos remotos sin borrar ausentes ni pisar operaciones locales. */
-    suspend fun consultarRemoto(): ResultadoRemoto<Int> = mutex.withLock<ResultadoRemoto<Int>> {
-        when (val respuesta = ejecutarRemoto { api.obtenerTodos() }) {
+    suspend fun consultarRemoto(): ResultadoRemoto<Int> = mutex.withLock {
+        consultarRemotoInterno()
+    }
+
+    private suspend fun consultarRemotoInterno(): ResultadoRemoto<Int> {
+        return when (val respuesta = ejecutarRemoto { api.obtenerTodos() }) {
             is ResultadoRemoto.Exito -> {
                 val entidades = try {
                     val datos = requireNotNull(respuesta.datos)
@@ -112,7 +116,7 @@ class SincronizadorRecordatorios(
                         it.toDomain().toEntity()
                     }
                 } catch (e: RuntimeException) {
-                    return@withLock ResultadoRemoto.DatosInvalidos
+                    return ResultadoRemoto.DatosInvalidos
                 }
                 val incorporados = database.withTransaction {
                     val dao = database.recordatorioDao()
