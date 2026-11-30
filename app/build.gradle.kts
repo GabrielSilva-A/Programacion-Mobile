@@ -21,12 +21,12 @@ android {
     }
 
     // Keep instrumented test installs separate from the regular app.
-    testBuildType = "testing"
+    testBuildType = "qa"
 
     buildTypes {
-        create("testing") {
+        create("qa") {
             initWith(getByName("debug"))
-            applicationIdSuffix = ".testing"
+            applicationIdSuffix = ".qa"
             matchingFallbacks += listOf("debug")
         }
         release {
@@ -84,6 +84,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    add("testingImplementation", libs.androidx.compose.ui.test.manifest)
-    add("testingImplementation", libs.androidx.compose.ui.tooling)
+    add("qaImplementation", libs.androidx.compose.ui.test.manifest)
+    add("qaImplementation", libs.androidx.compose.ui.tooling)
 }
