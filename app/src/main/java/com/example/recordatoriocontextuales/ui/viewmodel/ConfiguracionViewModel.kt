@@ -1,6 +1,7 @@
 package com.example.recordatoriocontextuales.ui.viewmodel
 
 import android.app.Application
+import com.example.recordatoriocontextuales.data.remote.ResultadoRemoto
 import com.example.recordatoriocontextuales.data.sync.RepositorioSincronizacion
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,7 +29,13 @@ class ConfiguracionViewModel(application: Application) : AndroidViewModel(applic
                 val resultado = sincronizacion.sincronizar()
                 _mensajeSync.value = resultado.error?.let {
                     "Confirmadas: ${resultado.confirmadas}. Error: $it. Los cambios siguen guardados."
-                } ?: "Operaciones confirmadas: ${resultado.confirmadas}"
+                } ?: when (val consulta = sincronizacion.consultarRemoto()) {
+                    is ResultadoRemoto.Exito -> "Operaciones confirmadas: ${resultado.confirmadas}"
+                    is ResultadoRemoto.ErrorHttp -> "Confirmadas: ${resultado.confirmadas}. Consulta HTTP ${consulta.codigo}. Datos locales conservados."
+                    ResultadoRemoto.Timeout -> "Consulta: Timeout. Datos locales conservados."
+                    ResultadoRemoto.ErrorConexion -> "Consulta: Sin conexion. Datos locales conservados."
+                    ResultadoRemoto.DatosInvalidos -> "Consulta: Datos invalidos. Datos locales conservados."
+                }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { _mensajeSync.value = "No se pudo sincronizar. Los datos locales se conservan." }
             finally { _sincronizando.value = false }

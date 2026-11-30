@@ -10,6 +10,7 @@ class RepositorioSincronizacion private constructor(database: RecordatoriosDatab
     private val motor = SincronizadorRecordatorios(database, ConfiguracionRemota.crearApi(context))
     val pendientes = database.operacionPendienteDao().observarTodas().map { it.size }
     suspend fun sincronizar() = motor.sincronizar()
+    suspend fun consultarRemoto() = motor.consultarRemoto()
 
     companion object {
         @Volatile private var instancia: RepositorioSincronizacion? = null

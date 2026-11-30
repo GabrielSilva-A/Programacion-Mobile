@@ -88,11 +88,51 @@ class SincronizadorRecordatorios(
                     bloqueados.add(op.recordatorioId)
                     if (primerError == null) primerError = error.error
                 }
+                ResultadoRemoto.DatosInvalidos -> {
+                    val error = fallo(op, confirmadas, "Respuesta remota invalida", false)
+                    bloqueados.add(op.recordatorioId)
+                    if (primerError == null) primerError = error.error
+                }
                 ResultadoRemoto.Timeout -> return@withLock fallo(op, confirmadas, "Timeout", true)
                 ResultadoRemoto.ErrorConexion -> return@withLock fallo(op, confirmadas, "Sin conexion", true)
             }
         }
         ResultadoSincronizacion(confirmadas, primerError)
+    }
+
+    /** Fusiona datos remotos sin borrar ausentes ni pisar operaciones locales. */
+    suspend fun consultarRemoto(): ResultadoRemoto<Int> = mutex.withLock {
+        when (val respuesta = ejecutarRemoto { api.obtenerTodos() }) {
+            is ResultadoRemoto.Exito -> {
+                val entidades = try {
+                    val datos = requireNotNull(respuesta.datos)
+                    require(datos.map { it.id }.distinct().size == datos.size)
+                    datos.map {
+                        require(it.id > 0 && it.titulo.isNotBlank())
+                        it.toDomain().toEntity()
+                    }
+                } catch (e: RuntimeException) {
+                    return@withLock ResultadoRemoto.DatosInvalidos
+                }
+                val incorporados = database.withTransaction {
+                    val dao = database.recordatorioDao()
+                    var cantidad = 0
+                    for (entidad in entidades) {
+                        if (pendientes.existenPara(entidad.id)) continue
+                        val local = dao.obtenerPorId(entidad.id)
+                        if (local != null && !local.sincronizado) continue
+                        if (local == null) dao.insertar(entidad) else dao.actualizar(entidad)
+                        cantidad++
+                    }
+                    cantidad
+                }
+                ResultadoRemoto.Exito(incorporados, respuesta.codigo)
+            }
+            is ResultadoRemoto.ErrorHttp -> respuesta
+            ResultadoRemoto.Timeout -> respuesta
+            ResultadoRemoto.ErrorConexion -> respuesta
+            ResultadoRemoto.DatosInvalidos -> respuesta
+        }
     }
 
     private suspend fun actualizar(op: OperacionPendienteEntity): ResultadoRemoto<RecordatorioDto> {

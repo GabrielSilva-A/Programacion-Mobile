@@ -1,5 +1,7 @@
 package com.example.recordatoriocontextuales.data.remote
 
+import com.google.gson.JsonParseException
+import com.google.gson.stream.MalformedJsonException
 import java.io.IOException
 import java.net.SocketTimeoutException
 import retrofit2.Response
@@ -9,6 +11,7 @@ sealed interface ResultadoRemoto<out T> {
     data class ErrorHttp(val codigo: Int) : ResultadoRemoto<Nothing> {
         val reintentable: Boolean get() = codigo == 408 || codigo == 429 || codigo in 500..599
     }
+    data object DatosInvalidos : ResultadoRemoto<Nothing>
     data object Timeout : ResultadoRemoto<Nothing>
     data object ErrorConexion : ResultadoRemoto<Nothing>
 }
@@ -23,6 +26,10 @@ suspend fun <T> ejecutarRemoto(operacion: suspend () -> Response<T>): ResultadoR
         }
     } catch (e: SocketTimeoutException) {
         ResultadoRemoto.Timeout
+    } catch (e: JsonParseException) {
+        ResultadoRemoto.DatosInvalidos
+    } catch (e: MalformedJsonException) {
+        ResultadoRemoto.DatosInvalidos
     } catch (e: IOException) {
         ResultadoRemoto.ErrorConexion
     }

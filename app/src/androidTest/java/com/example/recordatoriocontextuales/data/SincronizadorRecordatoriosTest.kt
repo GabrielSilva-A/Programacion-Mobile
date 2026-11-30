@@ -169,4 +169,22 @@ class SincronizadorRecordatoriosTest {
         assertFalse(repo.obtenerPorId(r.id)!!.sincronizado)
         assertEquals(1, db.operacionPendienteDao().obtenerTodas().size)
     }
+    @Test fun consultaProtegePendientesEIncorporaNuevos() = runBlocking {
+        val editado = crear()
+        val eliminado = crear()
+        repo.actualizar(editado.copy(titulo = "Edicion local"))
+        repo.eliminar(eliminado.id)
+        val dto = editado.toDto()
+        val remoto = object : RecordatoriosApi by servidor {
+            override suspend fun obtenerTodos() = retrofit2.Response.success(listOf(
+                dto, dto.copy(id = eliminado.id), dto.copy(id = 100, titulo = "Remoto")
+            ))
+        }
+        val motor = SincronizadorRecordatorios(db, remoto)
+        repeat(2) { assertEquals(1, (motor.consultarRemoto() as ResultadoRemoto.Exito).datos) }
+        assertEquals("Edicion local", repo.obtenerPorId(editado.id)!!.titulo)
+        assertNull(repo.obtenerPorId(eliminado.id))
+        assertEquals("Remoto", repo.obtenerPorId(100)!!.titulo)
+        assertTrue(repo.obtenerPorId(100)!!.sincronizado)
+    }
 }
