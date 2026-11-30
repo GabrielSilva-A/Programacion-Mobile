@@ -17,28 +17,43 @@ data class ResultadoSincronizacion(
 /** Procesa una instantánea FIFO. No mantiene transacciones abiertas durante HTTP. */
 class SincronizadorRecordatorios(
     private val database: RecordatoriosDatabase,
-    private val api: RecordatoriosApi
+    private val api: RecordatoriosApi,
+    private val recuperarRegistroFaltante: Boolean = api is RecordatoriosApiSimulada
 ) {
     private val gson = Gson()
     private val pendientes = database.operacionPendienteDao()
 
     suspend fun sincronizar(): ResultadoSincronizacion = mutex.withLock {
         var confirmadas = 0
+        var primerError: String? = null
+        val bloqueados = mutableSetOf<Int>()
         for (op in pendientes.obtenerTodas()) {
-            if (op.ultimoError?.startsWith("PERMANENTE:") == true) {
-                return@withLock ResultadoSincronizacion(confirmadas, op.ultimoError)
+            if (op.recordatorioId in bloqueados) continue
+            val recuperar404 = recuperarRegistroFaltante &&
+                op.tipo == TipoOperacion.ACTUALIZAR.name &&
+                op.ultimoError == "PERMANENTE: HTTP 404"
+            if (op.ultimoError?.startsWith("PERMANENTE:") == true && !recuperar404) {
+                bloqueados.add(op.recordatorioId)
+                if (primerError == null) primerError = op.ultimoError
+                continue
             }
             val resultado = try {
                 when (op.tipo) {
                     TipoOperacion.CREAR.name -> ejecutarRemoto { api.crear(dto(op)) }
-                    TipoOperacion.ACTUALIZAR.name -> ejecutarRemoto { api.actualizar(op.recordatorioId, dto(op)) }
+                    TipoOperacion.ACTUALIZAR.name -> actualizar(op)
                     TipoOperacion.ELIMINAR.name -> ejecutarRemoto { api.eliminar(op.recordatorioId) }
                     else -> throw IllegalArgumentException("Tipo desconocido")
                 }
             } catch (e: JsonParseException) {
-                return@withLock fallo(op, confirmadas, "JSON invalido", false)
+                val error = fallo(op, confirmadas, "JSON invalido", false)
+                bloqueados.add(op.recordatorioId)
+                if (primerError == null) primerError = error.error
+                continue
             } catch (e: IllegalArgumentException) {
-                return@withLock fallo(op, confirmadas, "Operacion invalida", false)
+                val error = fallo(op, confirmadas, "Operacion invalida", false)
+                bloqueados.add(op.recordatorioId)
+                if (primerError == null) primerError = error.error
+                continue
             }
             when (resultado) {
                 is ResultadoRemoto.Exito -> {
@@ -48,12 +63,25 @@ class SincronizadorRecordatorios(
                     }
                     confirmadas++
                 }
-                is ResultadoRemoto.ErrorHttp -> return@withLock fallo(op, confirmadas, "HTTP ${resultado.codigo}", resultado.reintentable)
+                is ResultadoRemoto.ErrorHttp -> {
+                    val error = fallo(op, confirmadas, "HTTP ${resultado.codigo}", resultado.reintentable)
+                    if (resultado.reintentable) return@withLock error
+                    bloqueados.add(op.recordatorioId)
+                    if (primerError == null) primerError = error.error
+                }
                 ResultadoRemoto.Timeout -> return@withLock fallo(op, confirmadas, "Timeout", true)
                 ResultadoRemoto.ErrorConexion -> return@withLock fallo(op, confirmadas, "Sin conexion", true)
             }
         }
-        ResultadoSincronizacion(confirmadas)
+        ResultadoSincronizacion(confirmadas, primerError)
+    }
+
+    private suspend fun actualizar(op: OperacionPendienteEntity): ResultadoRemoto<RecordatorioDto> {
+        val datos = dto(op)
+        val resultado = ejecutarRemoto { api.actualizar(op.recordatorioId, datos) }
+        return if (recuperarRegistroFaltante && resultado is ResultadoRemoto.ErrorHttp && resultado.codigo == 404) {
+            ejecutarRemoto { api.crear(datos) }
+        } else resultado
     }
 
     private fun dto(op: OperacionPendienteEntity): RecordatorioDto {

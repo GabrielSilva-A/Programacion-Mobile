@@ -98,4 +98,50 @@ class SincronizadorRecordatoriosTest {
         assertTrue(repo.obtenerPorId(r.id)!!.sincronizado)
         assertEquals("Titulo editado", servidor.obtenerPorId(r.id).body()?.titulo)
     }
+
+    @Test fun recupera404AnteriorYEliminacion() = runBlocking {
+        val r = crear()
+        assertEquals(1, sync.sincronizar().confirmadas)
+        repo.actualizar(r.copy(titulo = "Editado"))
+        repo.eliminar(r.id)
+        val dao = db.operacionPendienteDao()
+        dao.registrarFallo(dao.obtenerTodas().first().id, "PERMANENTE: HTTP 404")
+        val servidorNuevo = RecordatoriosApiSimulada()
+        val resultado = SincronizadorRecordatorios(db, servidorNuevo).sincronizar()
+        assertEquals(2, resultado.confirmadas)
+        assertNull(resultado.error)
+        assertTrue(dao.obtenerTodas().isEmpty())
+        assertEquals(404, servidorNuevo.obtenerPorId(r.id).code())
+    }
+
+    @Test fun errorPermanenteSoloBloqueaSuRecordatorio() = runBlocking {
+        val primero = crear()
+        val segundo = crear()
+        repo.actualizar(primero.copy(titulo = "Editado"))
+        val dao = db.operacionPendienteDao()
+        dao.registrarFallo(dao.obtenerTodas().first().id, "PERMANENTE: HTTP 400")
+        val resultado = sync.sincronizar()
+        assertEquals(1, resultado.confirmadas)
+        assertEquals("PERMANENTE: HTTP 400", resultado.error)
+        assertEquals(listOf(primero.id, primero.id), dao.obtenerTodas().map { it.recordatorioId })
+        assertTrue(repo.obtenerPorId(segundo.id)!!.sincronizado)
+    }
+
+    @Test fun servidorPersistenteConservaRegistro() = runBlocking {
+        val contexto = InstrumentationRegistry.getInstrumentation().targetContext
+        val archivo = java.io.File.createTempFile("servidor", ".json", contexto.cacheDir)
+        archivo.delete()
+        try {
+            val r = crear()
+            val primero = RecordatoriosApiSimulada(archivo)
+            assertEquals(1, SincronizadorRecordatorios(db, primero).sincronizar().confirmadas)
+            val segundo = RecordatoriosApiSimulada(archivo)
+            assertEquals(r.id, segundo.obtenerPorId(r.id).body()?.id)
+            repo.actualizar(r.copy(titulo = "Persistido"))
+            assertEquals(1, SincronizadorRecordatorios(db, segundo).sincronizar().confirmadas)
+            assertEquals("Persistido", RecordatoriosApiSimulada(archivo).obtenerPorId(r.id).body()?.titulo)
+        } finally {
+            android.util.AtomicFile(archivo).delete()
+        }
+    }
 }
