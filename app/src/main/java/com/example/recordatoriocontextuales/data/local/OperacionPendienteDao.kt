@@ -17,6 +17,9 @@ interface OperacionPendienteDao {
     @Query("UPDATE operaciones_pendientes SET intentos = intentos + 1, ultimoError = :error WHERE id = :id")
     suspend fun registrarFallo(id: Long, error: String)
 
+    @Query("SELECT EXISTS(SELECT 1 FROM operaciones_pendientes WHERE recordatorioId = :id)")
+    suspend fun existenPara(id: Int): Boolean
+
     @Query("DELETE FROM operaciones_pendientes WHERE id = :id")
     suspend fun eliminar(id: Long): Int
 }

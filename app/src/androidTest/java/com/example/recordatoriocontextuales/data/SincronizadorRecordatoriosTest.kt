@@ -93,6 +93,7 @@ class SincronizadorRecordatoriosTest {
         }
         assertEquals(1, SincronizadorRecordatorios(db, parcial).sincronizar().confirmadas)
         assertFalse(repo.obtenerPorId(r.id)!!.sincronizado)
+        assertEquals("Titulo editado", repo.obtenerPorId(r.id)!!.titulo)
         assertEquals("ACTUALIZAR", db.operacionPendienteDao().obtenerTodas().single().tipo)
         assertEquals(1, sync.sincronizar().confirmadas)
         assertTrue(repo.obtenerPorId(r.id)!!.sincronizado)
@@ -143,5 +144,29 @@ class SincronizadorRecordatoriosTest {
         } finally {
             android.util.AtomicFile(archivo).delete()
         }
+    }
+    @Test fun incorporaRespuestaRemota() = runBlocking {
+        val r = crear()
+        val remoto = object : RecordatoriosApi by servidor {
+            override suspend fun crear(recordatorio: RecordatorioDto): retrofit2.Response<RecordatorioDto> =
+                retrofit2.Response.success(recordatorio.copy(titulo = "Normalizado por servidor"))
+        }
+        assertEquals(1, SincronizadorRecordatorios(db, remoto).sincronizar().confirmadas)
+        assertEquals("Normalizado por servidor", repo.obtenerPorId(r.id)!!.titulo)
+        assertTrue(repo.obtenerPorId(r.id)!!.sincronizado)
+    }
+
+    @Test fun respuestaInvalidaConservaDatosLocales() = runBlocking {
+        val r = crear()
+        val remoto = object : RecordatoriosApi by servidor {
+            override suspend fun crear(recordatorio: RecordatorioDto): retrofit2.Response<RecordatorioDto> =
+                retrofit2.Response.success(recordatorio.copy(id = r.id + 1))
+        }
+        val resultado = SincronizadorRecordatorios(db, remoto).sincronizar()
+        assertEquals(0, resultado.confirmadas)
+        assertEquals("PERMANENTE: Respuesta remota invalida", resultado.error)
+        assertEquals("Prueba local", repo.obtenerPorId(r.id)!!.titulo)
+        assertFalse(repo.obtenerPorId(r.id)!!.sincronizado)
+        assertEquals(1, db.operacionPendienteDao().obtenerTodas().size)
     }
 }

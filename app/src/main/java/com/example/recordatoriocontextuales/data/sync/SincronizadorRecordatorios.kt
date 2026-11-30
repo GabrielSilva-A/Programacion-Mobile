@@ -57,8 +57,27 @@ class SincronizadorRecordatorios(
             }
             when (resultado) {
                 is ResultadoRemoto.Exito -> {
+                    val entidad = try {
+                        if (op.tipo == TipoOperacion.ELIMINAR.name) null
+                        else {
+                            val remoto = resultado.datos as? RecordatorioDto
+                                ?: throw IllegalArgumentException("Respuesta sin recordatorio")
+                            require(remoto.id == op.recordatorioId)
+                            require(remoto.titulo.isNotBlank())
+                            remoto.toDomain().toEntity()
+                        }
+                    } catch (e: RuntimeException) {
+                        val error = fallo(op, confirmadas, "Respuesta remota invalida", false)
+                        bloqueados.add(op.recordatorioId)
+                        if (primerError == null) primerError = error.error
+                        continue
+                    }
                     database.withTransaction {
                         pendientes.eliminar(op.id)
+                        if (entidad != null && !pendientes.existenPara(op.recordatorioId)) {
+                            // No recrear un registro eliminado localmente.
+                            database.recordatorioDao().actualizar(entidad)
+                        }
                         database.recordatorioDao().confirmarSiSinPendientes(op.recordatorioId)
                     }
                     confirmadas++
