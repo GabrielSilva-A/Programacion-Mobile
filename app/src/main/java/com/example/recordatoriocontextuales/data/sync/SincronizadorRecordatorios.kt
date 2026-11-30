@@ -101,7 +101,7 @@ class SincronizadorRecordatorios(
     }
 
     /** Fusiona datos remotos sin borrar ausentes ni pisar operaciones locales. */
-    suspend fun consultarRemoto(): ResultadoRemoto<Int> = mutex.withLock {
+    suspend fun consultarRemoto(): ResultadoRemoto<Int> = mutex.withLock<ResultadoRemoto<Int>> {
         when (val respuesta = ejecutarRemoto { api.obtenerTodos() }) {
             is ResultadoRemoto.Exito -> {
                 val entidades = try {
