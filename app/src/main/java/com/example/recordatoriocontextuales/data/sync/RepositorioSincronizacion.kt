@@ -5,9 +5,9 @@ import com.example.recordatoriocontextuales.data.local.RecordatoriosDatabase
 import com.example.recordatoriocontextuales.data.remote.RecordatoriosApiSimulada
 import kotlinx.coroutines.flow.map
 
-/** Servicio simulado compartido durante la vida del proceso. */
-class RepositorioSincronizacion private constructor(database: RecordatoriosDatabase) {
-    private val motor = SincronizadorRecordatorios(database, RecordatoriosApiSimulada())
+/** Servicio simulado con almacenamiento independiente persistente. */
+class RepositorioSincronizacion private constructor(database: RecordatoriosDatabase, context: Context) {
+    private val motor = SincronizadorRecordatorios(database, RecordatoriosApiSimulada(context.filesDir.resolve("servidor_simulado.json")))
     val pendientes = database.operacionPendienteDao().observarTodas().map { it.size }
     suspend fun sincronizar() = motor.sincronizar()
 
@@ -15,7 +15,7 @@ class RepositorioSincronizacion private constructor(database: RecordatoriosDatab
         @Volatile private var instancia: RepositorioSincronizacion? = null
         fun obtener(context: Context): RepositorioSincronizacion =
             instancia ?: synchronized(this) {
-                instancia ?: RepositorioSincronizacion(RecordatoriosDatabase.obtener(context))
+                instancia ?: RepositorioSincronizacion(RecordatoriosDatabase.obtener(context), context.applicationContext)
                     .also { instancia = it }
             }
     }
