@@ -4,6 +4,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val remoteBaseUrl = providers.gradleProperty("recordatoriosRemoteBaseUrl").orElse("").get()
+require(remoteBaseUrl.isEmpty() || (
+    remoteBaseUrl.startsWith("https://") && remoteBaseUrl.endsWith("/") &&
+    remoteBaseUrl.none { it.isWhitespace() || it == '"' || it == '\\' }
+)) { "recordatoriosRemoteBaseUrl debe ser una URL HTTPS terminada en /" }
+
 android {
     namespace = "com.example.recordatoriocontextuales"
     compileSdk {
@@ -16,6 +22,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "REMOTE_BASE_URL", "\"\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -26,7 +33,8 @@ android {
     buildTypes {
         create("qa") {
             initWith(getByName("debug"))
-            applicationIdSuffix = ".qa"
+            applicationIdSuffix = if (remoteBaseUrl.isEmpty()) ".qa" else ".qa.http"
+            buildConfigField("String", "REMOTE_BASE_URL", "\"$remoteBaseUrl\"")
             matchingFallbacks += listOf("debug")
         }
         release {
@@ -42,6 +50,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

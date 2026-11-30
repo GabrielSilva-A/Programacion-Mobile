@@ -1,0 +1,3 @@
+# Copiar el valor como propiedad Gradle -P, no contiene credenciales.
+# Solo QA; Debug conserva el servidor simulado.
+# recordatoriosRemoteBaseUrl=https://example.invalid/api/

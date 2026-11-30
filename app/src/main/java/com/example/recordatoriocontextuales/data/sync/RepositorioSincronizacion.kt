@@ -2,12 +2,12 @@ package com.example.recordatoriocontextuales.data.sync
 
 import android.content.Context
 import com.example.recordatoriocontextuales.data.local.RecordatoriosDatabase
-import com.example.recordatoriocontextuales.data.remote.RecordatoriosApiSimulada
+import com.example.recordatoriocontextuales.data.remote.ConfiguracionRemota
 import kotlinx.coroutines.flow.map
 
-/** Servicio simulado con almacenamiento independiente persistente. */
+/** Servicio remoto seleccionado mediante configuración de compilación. */
 class RepositorioSincronizacion private constructor(database: RecordatoriosDatabase, context: Context) {
-    private val motor = SincronizadorRecordatorios(database, RecordatoriosApiSimulada(context.filesDir.resolve("servidor_simulado.json")))
+    private val motor = SincronizadorRecordatorios(database, ConfiguracionRemota.crearApi(context))
     val pendientes = database.operacionPendienteDao().observarTodas().map { it.size }
     suspend fun sincronizar() = motor.sincronizar()
 
