@@ -106,7 +106,7 @@ class SincronizadorRecordatorios(
     }
 
     private suspend fun consultarRemotoInterno(): ResultadoRemoto<Int> {
-        return when (val respuesta = ejecutarRemoto { api.obtenerTodos() }) {
+        when (val respuesta = ejecutarRemoto { api.obtenerTodos() }) {
             is ResultadoRemoto.Exito -> {
                 val entidades = try {
                     val datos = requireNotNull(respuesta.datos)
@@ -118,7 +118,7 @@ class SincronizadorRecordatorios(
                 } catch (e: RuntimeException) {
                     return ResultadoRemoto.DatosInvalidos
                 }
-                val incorporados = database.withTransaction {
+                val incorporados: Int = database.withTransaction {
                     val dao = database.recordatorioDao()
                     var cantidad = 0
                     for (entidad in entidades) {
@@ -130,12 +130,12 @@ class SincronizadorRecordatorios(
                     }
                     cantidad
                 }
-                ResultadoRemoto.Exito(incorporados, respuesta.codigo)
+                return ResultadoRemoto.Exito<Int>(incorporados, respuesta.codigo)
             }
-            is ResultadoRemoto.ErrorHttp -> respuesta
-            ResultadoRemoto.Timeout -> respuesta
-            ResultadoRemoto.ErrorConexion -> respuesta
-            ResultadoRemoto.DatosInvalidos -> respuesta
+            is ResultadoRemoto.ErrorHttp -> return ResultadoRemoto.ErrorHttp(respuesta.codigo)
+            ResultadoRemoto.Timeout -> return ResultadoRemoto.Timeout
+            ResultadoRemoto.ErrorConexion -> return ResultadoRemoto.ErrorConexion
+            ResultadoRemoto.DatosInvalidos -> return ResultadoRemoto.DatosInvalidos
         }
     }
 
