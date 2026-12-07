@@ -1,4 +1,5 @@
 plugins {
+    alias(libs.plugins.google.services)
     alias(libs.plugins.ksp)
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -58,7 +59,16 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// QA retains the existing simulated/HTTP backend until its Firebase app is registered.
+tasks.matching { it.name == "processQaGoogleServices" }.configureEach {
+    enabled = false
+}
+
 dependencies {
+    // Actividad 4 - Firebase
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+
     // Actividad 3 - Servicio remoto
     implementation(libs.retrofit.core)
     implementation(libs.retrofit.gson)
