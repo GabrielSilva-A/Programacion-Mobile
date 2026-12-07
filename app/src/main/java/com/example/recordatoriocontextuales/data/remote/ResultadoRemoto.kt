@@ -11,6 +11,7 @@ sealed interface ResultadoRemoto<out T> {
     data class ErrorHttp(val codigo: Int) : ResultadoRemoto<Nothing> {
         val reintentable: Boolean get() = codigo == 408 || codigo == 429 || codigo in 500..599
     }
+    data object NoDisponible : ResultadoRemoto<Nothing>
     data object DatosInvalidos : ResultadoRemoto<Nothing>
     data object Timeout : ResultadoRemoto<Nothing>
     data object ErrorConexion : ResultadoRemoto<Nothing>

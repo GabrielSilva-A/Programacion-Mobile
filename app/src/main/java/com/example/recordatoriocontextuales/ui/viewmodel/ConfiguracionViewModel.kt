@@ -34,6 +34,7 @@ class ConfiguracionViewModel(application: Application) : AndroidViewModel(applic
                 } ?: when (val consulta = sincronizacion.consultarRemoto()) {
                     is ResultadoRemoto.Exito -> "Operaciones confirmadas: ${resultado.confirmadas}. Consulta exitosa: ${consulta.datos ?: 0} registros."
                     is ResultadoRemoto.ErrorHttp -> "Confirmadas: ${resultado.confirmadas}. Consulta HTTP ${consulta.codigo}. Datos locales conservados."
+                    ResultadoRemoto.NoDisponible -> "Servicio remoto aún no habilitado. Datos locales conservados."
                     ResultadoRemoto.Timeout -> "Confirmadas: ${resultado.confirmadas}. Consulta: Timeout. Datos locales conservados."
                     ResultadoRemoto.ErrorConexion -> "Confirmadas: ${resultado.confirmadas}. Consulta: Sin conexion. Datos locales conservados."
                     ResultadoRemoto.DatosInvalidos -> "Confirmadas: ${resultado.confirmadas}. Consulta: Datos invalidos. Datos locales conservados."

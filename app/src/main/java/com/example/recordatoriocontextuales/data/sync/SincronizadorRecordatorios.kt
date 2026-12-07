@@ -93,6 +93,7 @@ class SincronizadorRecordatorios(
                     bloqueados.add(op.recordatorioId)
                     if (primerError == null) primerError = error.error
                 }
+                ResultadoRemoto.NoDisponible -> return@withLock ResultadoSincronizacion(confirmadas, "Servicio remoto aún no habilitado")
                 ResultadoRemoto.Timeout -> return@withLock fallo(op, confirmadas, "Timeout", true)
                 ResultadoRemoto.ErrorConexion -> return@withLock fallo(op, confirmadas, "Sin conexion", true)
             }
@@ -133,6 +134,7 @@ class SincronizadorRecordatorios(
                 return ResultadoRemoto.Exito<Int>(incorporados, respuesta.codigo)
             }
             is ResultadoRemoto.ErrorHttp -> return ResultadoRemoto.ErrorHttp(respuesta.codigo)
+            ResultadoRemoto.NoDisponible -> return ResultadoRemoto.NoDisponible
             ResultadoRemoto.Timeout -> return ResultadoRemoto.Timeout
             ResultadoRemoto.ErrorConexion -> return ResultadoRemoto.ErrorConexion
             ResultadoRemoto.DatosInvalidos -> return ResultadoRemoto.DatosInvalidos
