@@ -17,7 +17,12 @@ import com.example.recordatoriocontextuales.ui.viewmodel.AuthViewModel
 fun RegistroRoute(viewModel: AuthViewModel, onVolver: () -> Unit, modifier: Modifier = Modifier) {
     val estado by viewModel.formulario.collectAsStateWithLifecycle()
     val sesion by viewModel.sesion.collectAsStateWithLifecycle()
-    BackHandler(enabled = estado.procesando) {}
+    BackHandler {
+        if (!estado.procesando) {
+            viewModel.limpiarFormulario()
+            onVolver()
+        }
+    }
     RegistroScreen(estado, viewModel::cambiarEmail, viewModel::cambiarPassword, viewModel::cambiarConfirmarPassword, viewModel::registrar, { viewModel.limpiarFormulario(); onVolver() }, modifier,
         disponible = sesion == EstadoSesion.NoAutenticado)
 }

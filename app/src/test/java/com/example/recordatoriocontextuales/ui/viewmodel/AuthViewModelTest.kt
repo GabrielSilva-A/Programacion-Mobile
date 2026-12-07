@@ -123,4 +123,29 @@ class AuthViewModelTest {
         assertEquals(1, repo.llamadas)
         assertEquals(EstadoSesion.NoAutenticado, vm.sesion.value)
     }
+    @Test fun reintentaObservacionSinDuplicarla() = runTest(dispatcher) {
+        val delegado = FakeAuthRepository()
+        var intentos = 0
+        var activos = 0
+        val repo = object : com.example.recordatoriocontextuales.data.auth.AuthRepository by delegado {
+            override fun observarUsuario() = kotlinx.coroutines.flow.flow<UsuarioAutenticado?> {
+                intentos++
+                if (intentos == 1) error("fallo simulado")
+                activos++
+                try {
+                    emit(null)
+                    kotlinx.coroutines.awaitCancellation()
+                } finally { activos-- }
+            }
+        }
+        val vm = AuthViewModel(repo).also { store.put("auth", it) }
+        runCurrent()
+        assertEquals(EstadoSesion.Error, vm.sesion.value)
+        vm.reintentarObservacion()
+        vm.reintentarObservacion()
+        runCurrent()
+        assertEquals(EstadoSesion.NoAutenticado, vm.sesion.value)
+        assertEquals(2, intentos)
+        assertEquals(1, activos)
+    }
 }

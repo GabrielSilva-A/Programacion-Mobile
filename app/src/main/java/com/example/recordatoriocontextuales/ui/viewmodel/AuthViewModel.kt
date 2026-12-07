@@ -6,6 +6,7 @@ import com.example.recordatoriocontextuales.data.auth.AuthRepository
 import com.example.recordatoriocontextuales.ui.state.AuthUiState
 import com.example.recordatoriocontextuales.ui.state.EstadoSesion
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
@@ -17,8 +18,19 @@ class AuthViewModel(private val repositorio: AuthRepository) : ViewModel() {
     private val _formulario = MutableStateFlow(AuthUiState())
     val formulario = _formulario.asStateFlow()
 
-    init {
-        viewModelScope.launch {
+    private var observacion: Job? = null
+
+    init { observarSesion() }
+
+    fun reintentarObservacion() {
+        if (_sesion.value != EstadoSesion.Error || _formulario.value.procesando) return
+        observarSesion()
+    }
+
+    private fun observarSesion() {
+        observacion?.cancel()
+        _sesion.value = EstadoSesion.Inicializando
+        observacion = viewModelScope.launch {
             try {
                 repositorio.observarUsuario().collect { usuario ->
                     _sesion.value = usuario?.let { EstadoSesion.Autenticado(it) }
@@ -30,6 +42,7 @@ class AuthViewModel(private val repositorio: AuthRepository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                _formulario.value = _formulario.value.copy(password = "", confirmarPassword = "")
                 _sesion.value = EstadoSesion.Error
             }
         }
