@@ -1,6 +1,12 @@
 package com.example.recordatoriocontextuales
 
 import android.os.Bundle
+import com.example.recordatoriocontextuales.data.preferences.PreferenciasRepository
+import com.example.recordatoriocontextuales.data.sync.RepositorioSincronizacion
+import com.example.recordatoriocontextuales.data.remote.ConfiguracionRemota
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.recordatoriocontextuales.data.local.RecordatoriosDatabase
@@ -31,9 +37,17 @@ class RegresionQaActivity : ComponentActivity() {
                     RecordatoriosDatabase.obtener(applicationContext)
                 ))
             }
+            initializer {
+                ConfiguracionViewModel(
+                    PreferenciasRepository(applicationContext),
+                    RepositorioSincronizacion.obtener(applicationContext),
+                    if (ConfiguracionRemota.usaHttp) "Servicio remoto HTTP (Retrofit)" else "Servicio remoto simulado",
+                    CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+                )
+            }
         }
         setContent {
-            val configuracion: ConfiguracionViewModel = viewModel()
+            val configuracion: ConfiguracionViewModel = viewModel(factory = factory)
             val preferencias by configuracion.preferencias.collectAsStateWithLifecycle()
             RecordatorioContextualesTheme(darkTheme = preferencias.modoOscuro) {
                 val recordatoriosViewModel: RecordatoriosViewModel = viewModel(factory = factory)

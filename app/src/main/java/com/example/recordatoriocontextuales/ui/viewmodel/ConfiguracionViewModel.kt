@@ -1,10 +1,9 @@
 package com.example.recordatoriocontextuales.ui.viewmodel
 
-import android.app.Application
-import com.example.recordatoriocontextuales.data.remote.ConfiguracionRemota
 import com.example.recordatoriocontextuales.data.remote.ResultadoRemoto
-import com.example.recordatoriocontextuales.data.sync.RepositorioSincronizacion
-import androidx.lifecycle.AndroidViewModel
+import com.example.recordatoriocontextuales.data.sync.SincronizacionRepository
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CoroutineScope
 import androidx.lifecycle.viewModelScope
 import com.example.recordatoriocontextuales.data.preferences.PreferenciasRepository
 import com.example.recordatoriocontextuales.model.*
@@ -12,10 +11,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-class ConfiguracionViewModel(application: Application) : AndroidViewModel(application) {
-    private val repo = PreferenciasRepository(application)
-    private val sincronizacion = RepositorioSincronizacion.obtener(application)
-    val servicioRemoto = if (ConfiguracionRemota.usaHttp) "Servicio remoto HTTP (Retrofit)" else "Servicio remoto simulado"
+class ConfiguracionViewModel(
+    private val repo: PreferenciasRepository,
+    private val sincronizacion: SincronizacionRepository,
+    val servicioRemoto: String,
+    scope: CoroutineScope
+) : ViewModel(scope) {
+    val servicioDisponible get() = sincronizacion.servicioDisponible
     val pendientes = sincronizacion.pendientes.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
     private val _sincronizando = MutableStateFlow(false)
     val sincronizando = _sincronizando.asStateFlow()

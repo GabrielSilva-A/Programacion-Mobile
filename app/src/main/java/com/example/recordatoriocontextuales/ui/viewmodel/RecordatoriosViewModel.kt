@@ -13,6 +13,9 @@ import com.example.recordatoriocontextuales.ui.state.DetalleUiState
 import com.example.recordatoriocontextuales.ui.state.ListaUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
@@ -21,8 +24,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class RecordatoriosViewModel(
-    private val repositorio: RecordatorioRepository = InMemoryRecordatorioRepository()
-) : ViewModel() {
+    private val repositorio: RecordatorioRepository = InMemoryRecordatorioRepository(),
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+) : ViewModel(scope) {
     val erroresSincronizacion = repositorio.observarErroresSincronizacion()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
     private val _lista = MutableStateFlow<ListaUiState>(ListaUiState.Cargando)
