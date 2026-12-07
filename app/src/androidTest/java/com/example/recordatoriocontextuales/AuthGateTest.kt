@@ -60,4 +60,18 @@ class AuthGateTest {
         compose.onNodeWithText("Reintentar").performClick()
         compose.onNodeWithText("Iniciar sesión").assertExists()
     }
+    @Test fun cierreRegresaAlLoginYOtraIdentidad() {
+        mostrar(QaAuthRepository(UsuarioAutenticado("a", "a@example.com")))
+        compose.onNodeWithTag("cerrar_sesion").performScrollTo().performClick()
+        compose.onNodeWithTag("confirmar_cierre").performClick()
+        compose.onNodeWithText("Iniciar sesión").assertExists()
+        compose.onNodeWithText("Sesión iniciada").assertDoesNotExist()
+        compose.onNodeWithText("a@example.com").assertDoesNotExist()
+        compose.onNodeWithText("Correo electrónico").performTextInput("b@example.com")
+        compose.onNodeWithText("Contraseña").performTextInput("123456")
+        compose.onNodeWithText("Iniciar sesión").performScrollTo().performClick()
+        compose.onNodeWithText("b@example.com").assertExists()
+        compose.onNodeWithText("a@example.com").assertDoesNotExist()
+        compose.onNodeWithText("¿Cerrar sesión?").assertDoesNotExist()
+    }
 }

@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -147,5 +148,67 @@ class AuthViewModelTest {
         assertEquals(EstadoSesion.NoAutenticado, vm.sesion.value)
         assertEquals(2, intentos)
         assertEquals(1, activos)
+    }
+    @Test fun cierreSinSesionNoInvocaRepositorio() = runTest(dispatcher) {
+        val repo = FakeAuthRepository()
+        val vm = crear(repo)
+        runCurrent()
+        vm.cerrarSesion()
+        runCurrent()
+        assertEquals(0, repo.cierres)
+    }
+
+    @Test fun cierreEsperaConfirmacionYEvitaDuplicados() = runTest(dispatcher) {
+        val repo = FakeAuthRepository(UsuarioAutenticado("a", "a@example.com")).apply { confirmarCierre = false }
+        val vm = crear(repo)
+        runCurrent()
+        datos(vm)
+        vm.cerrarSesion()
+        runCurrent()
+        vm.cerrarSesion()
+        assertTrue(vm.formulario.value.procesando)
+        assertEquals(1, repo.cierres)
+        repo.emitirUsuario(null)
+        runCurrent()
+        assertEquals(EstadoSesion.NoAutenticado, vm.sesion.value)
+        assertEquals(com.example.recordatoriocontextuales.ui.state.AuthUiState(), vm.formulario.value)
+    }
+
+    @Test fun errorCierreConservaSesionYPermiteReintentar() = runTest(dispatcher) {
+        val repo = FakeAuthRepository(UsuarioAutenticado("a", "a@example.com")).apply { falloCierre = IllegalStateException() }
+        val vm = crear(repo)
+        runCurrent()
+        vm.cerrarSesion()
+        runCurrent()
+        assertTrue(vm.sesion.value is EstadoSesion.Autenticado)
+        assertNotNull(vm.formulario.value.error)
+        assertFalse(vm.formulario.value.procesando)
+        repo.falloCierre = null
+        vm.cerrarSesion()
+        runCurrent()
+        assertEquals(EstadoSesion.NoAutenticado, vm.sesion.value)
+    }
+
+    @Test fun cierreSinConfirmacionReconsultaYNoInventaExito() = runTest(dispatcher) {
+        val repo = FakeAuthRepository(UsuarioAutenticado("a", "a@example.com")).apply { confirmarCierre = false }
+        val vm = crear(repo)
+        runCurrent()
+        vm.cerrarSesion()
+        runCurrent()
+        advanceTimeBy(5001)
+        runCurrent()
+        assertTrue(vm.sesion.value is EstadoSesion.Autenticado)
+        assertFalse(vm.formulario.value.procesando)
+        assertNotNull(vm.formulario.value.error)
+    }
+
+    @Test fun perdidaDeSesionLimpiaFormulario() = runTest(dispatcher) {
+        val repo = FakeAuthRepository(UsuarioAutenticado("a", "a@example.com"))
+        val vm = crear(repo)
+        runCurrent()
+        datos(vm)
+        repo.emitirUsuario(null)
+        runCurrent()
+        assertEquals(com.example.recordatoriocontextuales.ui.state.AuthUiState(), vm.formulario.value)
     }
 }

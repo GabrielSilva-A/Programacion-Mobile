@@ -20,7 +20,16 @@ class FakeAuthRepository(inicial: UsuarioAutenticado? = null) : AuthRepository {
 
     override suspend fun registrar(email: String, password: String) = autenticar(email)
     override suspend fun iniciarSesion(email: String, password: String) = autenticar(email)
-    override fun cerrarSesion() { usuario.value = null }
+    var cierres = 0
+        private set
+    var falloCierre: Exception? = null
+    var confirmarCierre = true
+    fun emitirUsuario(valor: UsuarioAutenticado?) { usuario.value = valor }
+    override fun cerrarSesion() {
+        cierres++
+        falloCierre?.let { throw it }
+        if (confirmarCierre) usuario.value = null
+    }
     override suspend fun recuperarContrasena(email: String) {
         llamadas++
         antesDeResponder()

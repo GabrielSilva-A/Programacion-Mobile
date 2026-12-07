@@ -10,6 +10,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
 class AuthViewModel(private val repositorio: AuthRepository) : ViewModel() {
@@ -33,6 +35,9 @@ class AuthViewModel(private val repositorio: AuthRepository) : ViewModel() {
         observacion = viewModelScope.launch {
             try {
                 repositorio.observarUsuario().collect { usuario ->
+                    if (usuario == null && _sesion.value is EstadoSesion.Autenticado) {
+                        _formulario.value = AuthUiState(procesando = _formulario.value.procesando)
+                    }
                     _sesion.value = usuario?.let { EstadoSesion.Autenticado(it) }
                         ?: EstadoSesion.NoAutenticado
                     if (usuario != null) {
@@ -96,6 +101,21 @@ class AuthViewModel(private val repositorio: AuthRepository) : ViewModel() {
         if (_formulario.value.procesando || _sesion.value !is EstadoSesion.Autenticado) return
         ejecutar("No se pudo cerrar la sesión.") {
             repositorio.cerrarSesion()
+            val confirmado = withTimeoutOrNull(5000L) {
+                sesion.first { it == EstadoSesion.NoAutenticado || it == EstadoSesion.Error }
+            }
+            if (confirmado != EstadoSesion.NoAutenticado) {
+                // Volver a consultar la fuente de identidad, sin asumir un cierre exitoso.
+                observarSesion()
+                val comprobado = withTimeoutOrNull(5000L) {
+                    sesion.first { it != EstadoSesion.Inicializando }
+                }
+                if (comprobado == null) {
+                    observacion?.cancel()
+                    _sesion.value = EstadoSesion.Error
+                }
+                check(comprobado == EstadoSesion.NoAutenticado)
+            }
             null
         }
     }
