@@ -59,23 +59,34 @@ class ControlAccesoSesionTest {
         assertTrue(hijo.isCompleted)
     }
 
-    @Test fun esperaOperacionExternaRegistrada() = runTest {
+    @Test fun cancelaYEsperaOperacionExternaRegistrada() = runTest {
         val control = ControlAccesoSesion(StandardTestDispatcher(testScheduler))
         val inicio = CompletableDeferred<Unit>()
         val liberar = CompletableDeferred<Unit>()
+        val fin = CompletableDeferred<Unit>()
         val operacion = launch {
             control.ejecutar {
-                inicio.complete(Unit)
-                liberar.await()
+                try {
+                    inicio.complete(Unit)
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) {
+                        liberar.await()
+                        fin.complete(Unit)
+                    }
+                }
             }
         }
         inicio.await()
         val cierre = launch { control.revocarYEsperar() }
         runCurrent()
         assertFalse(cierre.isCompleted)
+        assertFalse(fin.isCompleted)
         liberar.complete(Unit)
         cierre.join()
         operacion.join()
+        assertTrue(fin.isCompleted)
+        assertTrue(operacion.isCancelled)
     }
 
     @Test fun excepcionNoDejaOperacionRegistrada() = runTest {
@@ -121,5 +132,129 @@ class ControlAccesoSesionTest {
         a.revocarYEsperar()
         assertEquals(7, b.ejecutar { 7 })
         b.revocarYEsperar()
+    }
+
+    @Test fun cancelaFlowExternoSinCancelarTareasAjenas() = runTest {
+        val control = ControlAccesoSesion(StandardTestDispatcher(testScheduler))
+        val inicio = CompletableDeferred<Unit>()
+        val fin = CompletableDeferred<Unit>()
+        val ajena = launch { awaitCancellation() }
+        val observador = launch {
+            try {
+                control.proteger(flow {
+                    emit(1)
+                    awaitCancellation()
+                }).collect { inicio.complete(Unit) }
+            } finally { fin.complete(Unit) }
+        }
+        inicio.await()
+        control.revocarYEsperar()
+        observador.join()
+        assertTrue(fin.isCompleted)
+        assertTrue(ajena.isActive)
+        ajena.cancelAndJoin()
+    }
+
+    @Test fun llamadorPuedeContinuarSiCapturaCancelacionDeOperacion() = runTest {
+        val control = ControlAccesoSesion(StandardTestDispatcher(testScheduler))
+        val inicio = CompletableDeferred<Unit>()
+        val continua = CompletableDeferred<Boolean>()
+        val llamador = launch {
+            try {
+                control.ejecutar {
+                    inicio.complete(Unit)
+                    awaitCancellation()
+                }
+            } catch (_: CancellationException) {
+                continua.complete(currentCoroutineContext().isActive)
+            }
+        }
+        inicio.await()
+        control.revocarYEsperar()
+        llamador.join()
+        assertTrue(continua.await())
+    }
+
+    @Test fun cancelacionDelLlamadorFinalizaOperacion() = runTest {
+        val control = ControlAccesoSesion(StandardTestDispatcher(testScheduler))
+        val inicio = CompletableDeferred<Unit>()
+        val fin = CompletableDeferred<Unit>()
+        val llamador = launch {
+            control.ejecutar {
+                try {
+                    inicio.complete(Unit)
+                    awaitCancellation()
+                } finally { fin.complete(Unit) }
+            }
+        }
+        inicio.await()
+        llamador.cancelAndJoin()
+        assertTrue(fin.isCompleted)
+        assertTrue(control.accesoPermitido)
+        assertEquals(42, control.ejecutar { 42 })
+        control.revocarYEsperar()
+    }
+
+    @Test fun flowConservaEmisionesYContextoDelRecolector() = runTest {
+        val control = ControlAccesoSesion(StandardTestDispatcher(testScheduler))
+        val contexto = currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor]
+        val valores = control.proteger(flow {
+            assertEquals(contexto, currentCoroutineContext()[kotlin.coroutines.ContinuationInterceptor])
+            emit(1)
+            yield()
+            emit(2)
+        }).toList()
+        assertEquals(listOf(1, 2), valores)
+        control.revocarYEsperar()
+    }
+
+    @Test fun revocacionCancelaTodasLasOperacionesConcurrentes() = runTest {
+        val control = ControlAccesoSesion(StandardTestDispatcher(testScheduler))
+        val inicios = List(8) { CompletableDeferred<Unit>() }
+        val fines = List(8) { CompletableDeferred<Unit>() }
+        val trabajos = inicios.indices.map { i ->
+            launch {
+                control.ejecutar {
+                    try {
+                        inicios[i].complete(Unit)
+                        awaitCancellation()
+                    } finally { fines[i].complete(Unit) }
+                }
+            }
+        }
+        inicios.forEach { it.await() }
+        control.revocarYEsperar()
+        trabajos.joinAll()
+        assertTrue(fines.all { it.isCompleted })
+        assertTrue(trabajos.all { it.isCancelled })
+        try {
+            control.ejecutar { fail("No debe ejecutar") }
+            fail("Debe rechazar")
+        } catch (_: IllegalStateException) {}
+    }
+
+    @Test fun esperaHijosEstructuradosDeOperacion() = runTest {
+        val control = ControlAccesoSesion(StandardTestDispatcher(testScheduler))
+        val inicio = CompletableDeferred<Unit>()
+        val liberar = CompletableDeferred<Unit>()
+        val llamador = launch {
+            control.ejecutar {
+                CoroutineScope(currentCoroutineContext()).launch {
+                    try {
+                        inicio.complete(Unit)
+                        awaitCancellation()
+                    } finally {
+                        withContext(NonCancellable) { liberar.await() }
+                    }
+                }
+            }
+        }
+        inicio.await()
+        val cierre = launch { control.revocarYEsperar() }
+        runCurrent()
+        assertFalse(cierre.isCompleted)
+        liberar.complete(Unit)
+        cierre.join()
+        llamador.join()
     }
 }

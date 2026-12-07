@@ -15,8 +15,7 @@ internal class ControlAccesoSesion(
     private val lock = Any()
     private val raiz = SupervisorJob()
     private var revocada = false
-    private var activas = 0
-    private var drenaje = CompletableDeferred(Unit)
+    private val operaciones = mutableSetOf<Job>()
 
     val accesoPermitido: Boolean get() = synchronized(lock) { !revocada }
 
@@ -25,42 +24,46 @@ internal class ControlAccesoSesion(
         CoroutineScope(SupervisorJob(raiz) + dispatcher)
     }
 
-    // Registrar antes de ejecutar y liberar incluso ante excepción o cancelación.
-    suspend fun <T> ejecutar(accion: suspend () -> T): T {
-        currentCoroutineContext().ensureActive()
+    // coroutineScope conserva el contexto y la relación con el llamador.
+    // Registrar el Job del ámbito, no el Job del llamador.
+    suspend fun <T> ejecutar(accion: suspend () -> T): T = coroutineScope {
+        val operacion = coroutineContext.job
+        operacion.ensureActive()
         synchronized(lock) {
             check(!revocada) { "Sesión revocada" }
-            if (activas == 0) drenaje = CompletableDeferred()
-            activas++
+            operaciones.add(operacion)
         }
-        try {
-            currentCoroutineContext().ensureActive()
-            return accion()
-        } finally {
-            synchronized(lock) {
-                activas--
-                if (activas == 0) drenaje.complete(Unit)
-            }
+        // Retirar solo al completar el Job, incluidos sus hijos.
+        operacion.invokeOnCompletion {
+            synchronized(lock) { operaciones.remove(operacion) }
         }
+        operacion.ensureActive()
+        accion()
     }
 
+    // coroutineScope no cambia el dispatcher y permite la emisión secuencial.
     // El permiso se comprueba al recolectar, no al construir el Flow.
     fun <T> proteger(fuente: Flow<T>): Flow<T> = flow {
         ejecutar { fuente.collect { emit(it) } }
     }
 
     fun revocar() {
-        synchronized(lock) { revocada = true }
+        val registradas = synchronized(lock) {
+            revocada = true
+            operaciones.toList()
+        }
+        // Cancelar fuera del bloqueo: los callbacks pueden ejecutarse inmediatamente.
         raiz.cancel()
+        registradas.forEach { it.cancel(CancellationException("Sesión revocada")) }
     }
 
-    // Las operaciones externas registradas no se cancelan automáticamente:
-    // su propietario debe detenerlas; aquí se espera su finalización.
     suspend fun esperarOperaciones() {
-        check(!accesoPermitido) { "Debe revocar antes de esperar" }
+        val registradas = synchronized(lock) {
+            check(revocada) { "Debe revocar antes de esperar" }
+            operaciones.toList()
+        }
         raiz.join()
-        val pendiente = synchronized(lock) { drenaje }
-        pendiente.await()
+        registradas.joinAll()
     }
 
     suspend fun revocarYEsperar() {
