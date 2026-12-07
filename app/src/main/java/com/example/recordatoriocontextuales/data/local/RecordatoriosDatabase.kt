@@ -20,6 +20,14 @@ abstract class RecordatoriosDatabase : RoomDatabase() {
             }
         }
 
+        internal fun construirParaUsuario(context: Context, uid: String): RecordatoriosDatabase =
+            Room.databaseBuilder(
+                context.applicationContext,
+                RecordatoriosDatabase::class.java,
+                NombreBaseDatosUsuario.generar(uid)
+            ).addMigrations(MIGRATION_1_2).build()
+
+        // Acceso histórico: se conserva para regresión, no para sesiones autenticadas.
         @Volatile private var instancia: RecordatoriosDatabase? = null
 
         fun obtener(context: Context): RecordatoriosDatabase =
