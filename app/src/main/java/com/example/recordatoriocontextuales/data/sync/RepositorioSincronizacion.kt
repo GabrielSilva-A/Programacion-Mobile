@@ -16,20 +16,19 @@ sealed interface EstadoServicioRemoto {
 class RepositorioSincronizacion private constructor(
     database: RecordatoriosDatabase,
     private val motor: SincronizadorRecordatorios?
-) {
-    val pendientes = database.operacionPendienteDao().observarTodas().map { it.size }
-    val estadoServicio: EstadoServicioRemoto =
+) : SincronizacionRepository {
+    override val pendientes = database.operacionPendienteDao().observarTodas().map { it.size }
+    override val estadoServicio: EstadoServicioRemoto =
         if (motor == null) EstadoServicioRemoto.NoDisponible else EstadoServicioRemoto.Disponible
-    val servicioDisponible: Boolean get() = estadoServicio == EstadoServicioRemoto.Disponible
 
-    suspend fun sincronizar(): ResultadoSincronizacion =
+    override suspend fun sincronizar(): ResultadoSincronizacion =
         motor?.sincronizar() ?: ResultadoSincronizacion(
             confirmadas = 0,
             error = "Servicio remoto aún no habilitado",
             reintentable = false
         )
 
-    suspend fun consultarRemoto(): ResultadoRemoto<Int> =
+    override suspend fun consultarRemoto(): ResultadoRemoto<Int> =
         motor?.consultarRemoto() ?: ResultadoRemoto.NoDisponible
 
     companion object {
