@@ -106,4 +106,96 @@ class ContenedorSesionUsuarioTest {
             }
         }
     }
+    @Test fun cierresConcurrentesYCancelacionDelSolicitante() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val admin = AdministradorBasesUsuario(context)
+            val uid = UUID.randomUUID().toString()
+            val apertura = admin.abrir(uid)
+            val contenedor = ContenedorSesionUsuario(admin, apertura, PreferenciasRepository(context))
+            val inicio = CompletableDeferred<Unit>()
+            val limpiando = CompletableDeferred<Unit>()
+            val liberar = CompletableDeferred<Unit>()
+            val flujoAnterior = contenedor.recordatorios.observarTodos()
+            val observador = launch {
+                flujoAnterior.collect {
+                    try { inicio.complete(Unit); awaitCancellation() }
+                    finally {
+                        withContext(NonCancellable) {
+                            limpiando.complete(Unit)
+                            liberar.await()
+                        }
+                    }
+                }
+            }
+            try {
+                withTimeout(10000) { inicio.await() }
+                val primero = launch { contenedor.cerrar() }
+                withTimeout(10000) { limpiando.await() }
+                assertEquals(EstadoContenedor.Cerrando, contenedor.estado.value)
+                val segundo = launch(start = CoroutineStart.UNDISPATCHED) { contenedor.cerrar() }
+                primero.cancel()
+                assertFalse(primero.isCompleted)
+                assertFalse(segundo.isCompleted)
+                assertTrue(apertura.database.isOpen)
+                try { contenedor.recordatoriosViewModel(); fail("Sesión cerrando") }
+                catch (_: IllegalStateException) {}
+                try { contenedor.configuracionViewModel(); fail("Sesión cerrando") }
+                catch (_: IllegalStateException) {}
+                try { contenedor.recordatorios.obtenerTodos(); fail("Sesión cerrando") }
+                catch (_: IllegalStateException) {}
+                liberar.complete(Unit)
+                withTimeout(10000) { primero.join(); segundo.join(); observador.join() }
+                assertTrue(primero.isCancelled)
+                assertFalse(segundo.isCancelled)
+                assertEquals(EstadoContenedor.Cerrado, contenedor.estado.value)
+                assertFalse(apertura.database.isOpen)
+                try { flujoAnterior.first(); fail("Flujo revocado") }
+                catch (_: IllegalStateException) {}
+                try { contenedor.sincronizacion.pendientes.first(); fail("Sesión revocada") }
+                catch (_: IllegalStateException) {}
+            } finally {
+                liberar.complete(Unit)
+                observador.cancelAndJoin()
+                contenedor.cerrar()
+                admin.liberar()
+                context.deleteDatabase(NombreBaseDatosUsuario.generar(uid))
+            }
+        }
+    }
+
+    @Test fun aperturaObsoletaNoCierraNuevaSesionYPermaneceRevocada() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val admin = AdministradorBasesUsuario(context)
+            val uid = UUID.randomUUID().toString()
+            val anterior = admin.abrir(uid)
+            val viejo = ContenedorSesionUsuario(admin, anterior, PreferenciasRepository(context))
+            var nuevo: ContenedorSesionUsuario? = null
+            try {
+                // Simula una pérdida de propiedad sin operaciones activas.
+                assertTrue(admin.cerrar(anterior))
+                val aperturaNueva = admin.abrir(uid)
+                val actual = ContenedorSesionUsuario(admin, aperturaNueva, PreferenciasRepository(context))
+                nuevo = actual
+                val vm = actual.recordatoriosViewModel()
+                repeat(2) {
+                    try { viejo.cerrar(); fail("Apertura obsoleta") }
+                    catch (_: IllegalStateException) {}
+                    assertEquals(EstadoContenedor.Error, viejo.estado.value)
+                    assertTrue(aperturaNueva.database.isOpen)
+                    try { viejo.recordatorios.obtenerTodos(); fail("Sesión revocada") }
+                    catch (_: IllegalStateException) {}
+                    try { viejo.recordatoriosViewModel(); fail("Sesión revocada") }
+                    catch (_: IllegalStateException) {}
+                    assertTrue(vm.viewModelScope.isActive)
+                }
+                actual.recordatorios.crear("Nueva sesión", "", Categoria.Personal, Prioridad.Media)
+                assertEquals("Nueva sesión", actual.recordatorios.obtenerTodos().single().titulo)
+            } finally {
+                nuevo?.cerrar()
+                admin.liberar()
+                context.deleteDatabase(NombreBaseDatosUsuario.generar(uid))
+            }
+        }
+    }
+
 }
