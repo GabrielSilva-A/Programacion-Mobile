@@ -198,4 +198,71 @@ class ContenedorSesionUsuarioTest {
         }
     }
 
+
+    @Test fun falloDeCierrePermiteReintentarSinReactivarSesion() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val uid = UUID.randomUUID().toString()
+            var intentos = 0
+            val admin = AdministradorBasesUsuario(
+                construir = { com.example.recordatoriocontextuales.data.local.RecordatoriosDatabase.construirParaUsuario(context, it) },
+                cerrarBase = { db ->
+                    if (++intentos == 1) throw IllegalStateException("Fallo de cierre simulado")
+                    db.close()
+                }
+            )
+            val apertura = admin.abrir(uid)
+            val contenedor = ContenedorSesionUsuario(admin, apertura, PreferenciasRepository(context))
+            try {
+                val vm = contenedor.recordatoriosViewModel()
+                val config = contenedor.configuracionViewModel()
+                contenedor.recordatorios.crear("Persistente", "", Categoria.Personal, Prioridad.Media)
+                try { contenedor.cerrar(); fail("Debe fallar el primer cierre") }
+                catch (_: IllegalStateException) {}
+                assertEquals(EstadoContenedor.Error, contenedor.estado.value)
+                assertTrue(apertura.database.isOpen)
+                assertFalse(vm.viewModelScope.isActive)
+                assertFalse(config.viewModelScope.isActive)
+                try { admin.abrir("otra-$uid"); fail("No debe abrir otra sesión") }
+                catch (_: IllegalStateException) {}
+                try { contenedor.recordatorios.obtenerTodos(); fail("Acceso revocado") }
+                catch (_: IllegalStateException) {}
+                contenedor.cerrar()
+                assertEquals(EstadoContenedor.Cerrado, contenedor.estado.value)
+                assertEquals(2, intentos)
+                val nueva = admin.abrir(uid)
+                val reabierto = ContenedorSesionUsuario(admin, nueva, PreferenciasRepository(context))
+                try {
+                    assertEquals("Persistente", reabierto.recordatorios.obtenerTodos().single().titulo)
+                    assertEquals(1, reabierto.sincronizacion.pendientes.first())
+                } finally { reabierto.cerrar() }
+            } finally {
+                contenedor.cerrar()
+                admin.liberar()
+                context.deleteDatabase(NombreBaseDatosUsuario.generar(uid))
+            }
+        }
+    }
+
+    @Test fun cancelarUnViewModelNoCancelaElOtro() = runBlocking {
+        withContext(Dispatchers.Main) {
+            val uid = UUID.randomUUID().toString()
+            val admin = AdministradorBasesUsuario(context)
+            val contenedor = ContenedorSesionUsuario(admin, admin.abrir(uid), PreferenciasRepository(context))
+            try {
+                val vm = contenedor.recordatoriosViewModel()
+                val config = contenedor.configuracionViewModel()
+                vm.viewModelScope.coroutineContext.job.cancelAndJoin()
+                assertFalse(vm.viewModelScope.isActive)
+                assertTrue(config.viewModelScope.isActive)
+                contenedor.recordatorios.crear("Independiente", "", Categoria.Personal, Prioridad.Media)
+                withTimeout(10000) { config.pendientes.first { it == 1 } }
+                contenedor.cerrar()
+                assertFalse(config.viewModelScope.isActive)
+            } finally {
+                contenedor.cerrar()
+                admin.liberar()
+                context.deleteDatabase(NombreBaseDatosUsuario.generar(uid))
+            }
+        }
+    }
 }

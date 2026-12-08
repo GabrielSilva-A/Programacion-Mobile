@@ -18,8 +18,11 @@ sealed interface EstadoBaseUsuario {
 }
 
 class AdministradorBasesUsuario internal constructor(
-    private val construir: (String) -> RecordatoriosDatabase
+    private val construir: (String) -> RecordatoriosDatabase,
+    private val cerrarBase: (RecordatoriosDatabase) -> Unit
 ) {
+    internal constructor(construir: (String) -> RecordatoriosDatabase) : this(construir, { it.close() })
+
     constructor(context: Context) : this(
         { uid -> RecordatoriosDatabase.construirParaUsuario(context.applicationContext, uid) }
     )
@@ -85,7 +88,7 @@ class AdministradorBasesUsuario internal constructor(
         _estado.value = EstadoBaseUsuario.Cerrando
         withContext(Dispatchers.IO + NonCancellable) {
             try {
-                anterior.database.close()
+                cerrarBase(anterior.database)
                 activa = null
                 _estado.value = EstadoBaseUsuario.SinBase
             } catch (e: Exception) {
