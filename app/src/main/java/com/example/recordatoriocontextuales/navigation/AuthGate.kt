@@ -13,6 +13,7 @@ import com.example.recordatoriocontextuales.ui.viewmodel.AuthViewModel
 @Composable
 internal fun AuthGate(viewModel: AuthViewModel, coordinador: com.example.recordatoriocontextuales.ui.viewmodel.SesionUsuarioViewModel, modifier: Modifier = Modifier) {
     val sesion by viewModel.sesion.collectAsStateWithLifecycle()
+    val generacion by viewModel.generacion.collectAsStateWithLifecycle()
     val recursos by coordinador.recursos.collectAsStateWithLifecycle()
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val disponible = recursos as? com.example.recordatoriocontextuales.ui.viewmodel.EstadoRecursosSesion.Disponible
@@ -21,7 +22,7 @@ internal fun AuthGate(viewModel: AuthViewModel, coordinador: com.example.recorda
             recursos == com.example.recordatoriocontextuales.ui.viewmodel.EstadoRecursosSesion.Error ->
                 EstadoContenido("No se pudieron preparar los datos locales.", esError = true, onReintentar = coordinador::reintentar)
             sesion == EstadoSesion.Error -> EstadoContenido("No se pudo comprobar la sesión.", esError = true, onReintentar = viewModel::reintentarObservacion)
-            usuario != null && disponible?.contenedor?.uid == usuario.uid -> key(disponible.contenedor) {
+            usuario != null && disponible != null && disponible.contenedor.uid == usuario.uid && disponible.generacion == generacion -> key(disponible.contenedor) {
                 AppNavigation(disponible.contenedor.recordatoriosViewModel(),
                     configuracion = disponible.contenedor.configuracionViewModel(),
                     onCerrarSesion = coordinador::cerrarSesion)

@@ -15,6 +15,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 
 class AuthViewModel(private val repositorio: AuthRepository) : ViewModel() {
+    private val _generacion = MutableStateFlow(0L)
+    internal val generacion = _generacion.asStateFlow()
     private val _sesion = MutableStateFlow<EstadoSesion>(EstadoSesion.Inicializando)
     val sesion = _sesion.asStateFlow()
     private val _formulario = MutableStateFlow(AuthUiState())
@@ -31,6 +33,7 @@ class AuthViewModel(private val repositorio: AuthRepository) : ViewModel() {
 
     private fun observarSesion() {
         observacion?.cancel()
+        _generacion.value++
         _sesion.value = EstadoSesion.Inicializando
         observacion = viewModelScope.launch {
             try {
@@ -38,6 +41,8 @@ class AuthViewModel(private val repositorio: AuthRepository) : ViewModel() {
                     if (usuario == null && _sesion.value is EstadoSesion.Autenticado) {
                         _formulario.value = AuthUiState(procesando = _formulario.value.procesando)
                     }
+                    val anterior = (_sesion.value as? EstadoSesion.Autenticado)?.usuario?.uid
+                    if (anterior != usuario?.uid) _generacion.value++
                     _sesion.value = usuario?.let { EstadoSesion.Autenticado(it) }
                         ?: EstadoSesion.NoAutenticado
                     if (usuario != null) {
@@ -48,6 +53,7 @@ class AuthViewModel(private val repositorio: AuthRepository) : ViewModel() {
                 throw e
             } catch (e: Exception) {
                 _formulario.value = _formulario.value.copy(password = "", confirmarPassword = "")
+                _generacion.value++
                 _sesion.value = EstadoSesion.Error
             }
         }

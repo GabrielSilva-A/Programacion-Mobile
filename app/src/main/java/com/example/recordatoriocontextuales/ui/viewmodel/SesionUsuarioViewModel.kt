@@ -16,7 +16,7 @@ internal sealed interface EstadoRecursosSesion {
     data object SinSesion : EstadoRecursosSesion
     data object Preparando : EstadoRecursosSesion
     data object Error : EstadoRecursosSesion
-    data class Disponible(val contenedor: ContenedorSesionUsuario) : EstadoRecursosSesion
+    data class Disponible(val contenedor: ContenedorSesionUsuario, val generacion: Long) : EstadoRecursosSesion
 }
 
 internal class SesionUsuarioViewModel(context: Context, private val auth: AuthViewModel) : ViewModel() {
@@ -30,7 +30,7 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
     val recursos = _recursos.asStateFlow()
     init {
         viewModelScope.launch {
-            auth.sesion.collect { reconciliar() }
+            combine(auth.sesion, auth.generacion) { _, _ -> Unit }.collect { reconciliar() }
         }
     }
     private suspend fun liberar() {
@@ -40,8 +40,9 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
     }
     private suspend fun reconciliar() = mutex.withLock {
         if (cerrando || destruido) return@withLock
+        val generacion = auth.generacion.value
         val uid = (auth.sesion.value as? EstadoSesion.Autenticado)?.usuario?.uid
-        if (uid != null && activo?.uid == uid && _recursos.value is EstadoRecursosSesion.Disponible) return@withLock
+        if (uid != null && activo?.uid == uid && (_recursos.value as? EstadoRecursosSesion.Disponible)?.generacion == generacion) return@withLock
         _recursos.value = EstadoRecursosSesion.Preparando
         try {
             liberar()
@@ -51,8 +52,8 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
                 val apertura = administrador.abrir(uid)
                 val contenedor = ContenedorSesionUsuario(administrador, apertura, preferencias)
                 activo = contenedor
-                if (!destruido && !cerrando && (auth.sesion.value as? EstadoSesion.Autenticado)?.usuario?.uid == uid) {
-                    _recursos.value = EstadoRecursosSesion.Disponible(contenedor)
+                if (!destruido && !cerrando && auth.generacion.value == generacion && (auth.sesion.value as? EstadoSesion.Autenticado)?.usuario?.uid == uid) {
+                    _recursos.value = EstadoRecursosSesion.Disponible(contenedor, generacion)
                 } else { liberar(); _recursos.value = EstadoRecursosSesion.Preparando }
             }
         } catch (e: CancellationException) { throw e }
