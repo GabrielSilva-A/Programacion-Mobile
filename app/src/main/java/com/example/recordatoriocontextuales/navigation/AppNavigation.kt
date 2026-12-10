@@ -18,7 +18,7 @@ import com.example.recordatoriocontextuales.ui.screens.DetalleRecordatorioRoute
 import com.example.recordatoriocontextuales.ui.viewmodel.RecordatoriosViewModel
 
 @Composable
-fun AppNavigation(viewModel: RecordatoriosViewModel, modifier: Modifier = Modifier, configuracion: ConfiguracionViewModel? = null) {
+fun AppNavigation(viewModel: RecordatoriosViewModel, modifier: Modifier = Modifier, configuracion: ConfiguracionViewModel? = null, onCerrarSesion: (() -> Unit)? = null) {
     val preferencias = if (configuracion != null) configuracion.preferencias.collectAsStateWithLifecycle().value else PreferenciasUsuario()
     val navController = rememberNavController()
     NavHost(navController, startDestination = Routes.LISTA, modifier = modifier) {
@@ -38,7 +38,7 @@ fun AppNavigation(viewModel: RecordatoriosViewModel, modifier: Modifier = Modifi
                 })
         }
         if (configuracion != null) composable(Routes.CONFIGURACION) {
-            ConfiguracionRoute(configuracion) { navController.popBackStack() }
+            ConfiguracionRoute(configuracion, onCerrarSesion = onCerrarSesion) { navController.popBackStack() }
         }
         composable(Routes.CREAR) {
             CrearRecordatorioRoute(viewModel,

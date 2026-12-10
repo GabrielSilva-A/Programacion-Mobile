@@ -19,6 +19,7 @@ import com.example.recordatoriocontextuales.model.PreferenciasUsuario
 import com.example.recordatoriocontextuales.navigation.AuthGate
 import com.example.recordatoriocontextuales.ui.theme.RecordatorioContextualesTheme
 import com.example.recordatoriocontextuales.ui.viewmodel.AuthViewModel
+import com.example.recordatoriocontextuales.ui.viewmodel.SesionUsuarioViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,9 +32,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val preferencias by preferenciasRepo.preferencias.collectAsStateWithLifecycle(PreferenciasUsuario())
             val auth: AuthViewModel = viewModel(factory = factory)
+            val coordinador: SesionUsuarioViewModel = viewModel(factory = viewModelFactory {
+                initializer { SesionUsuarioViewModel(applicationContext, auth) }
+            })
             RecordatorioContextualesTheme(darkTheme = preferencias.modoOscuro) {
                 Scaffold(Modifier.fillMaxSize()) { padding ->
-                    AuthGate(auth, Modifier.padding(padding))
+                    AuthGate(auth, coordinador, Modifier.padding(padding))
                 }
             }
         }

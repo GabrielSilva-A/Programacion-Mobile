@@ -1,0 +1,85 @@
+package com.example.recordatoriocontextuales.ui.viewmodel
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.recordatoriocontextuales.data.local.AdministradorBasesUsuario
+import com.example.recordatoriocontextuales.data.preferences.PreferenciasRepository
+import com.example.recordatoriocontextuales.data.session.ContenedorSesionUsuario
+import com.example.recordatoriocontextuales.ui.state.EstadoSesion
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+internal sealed interface EstadoRecursosSesion {
+    data object SinSesion : EstadoRecursosSesion
+    data object Preparando : EstadoRecursosSesion
+    data object Error : EstadoRecursosSesion
+    data class Disponible(val contenedor: ContenedorSesionUsuario) : EstadoRecursosSesion
+}
+
+internal class SesionUsuarioViewModel(context: Context, private val auth: AuthViewModel) : ViewModel() {
+    private val administrador = AdministradorBasesUsuario(context.applicationContext)
+    private val preferencias = PreferenciasRepository(context.applicationContext)
+    private val mutex = Mutex()
+    private var activo: ContenedorSesionUsuario? = null
+    private var cerrando = false
+    private val _recursos = MutableStateFlow<EstadoRecursosSesion>(EstadoRecursosSesion.Preparando)
+    val recursos = _recursos.asStateFlow()
+    init {
+        viewModelScope.launch {
+            auth.sesion.collect { reconciliar() }
+        }
+    }
+    private suspend fun liberar() {
+        activo?.cerrar()
+        activo = null
+        administrador.liberar()
+    }
+    private suspend fun reconciliar() = mutex.withLock {
+        if (cerrando) return@withLock
+        val uid = (auth.sesion.value as? EstadoSesion.Autenticado)?.usuario?.uid
+        if (uid != null && activo?.uid == uid && _recursos.value is EstadoRecursosSesion.Disponible) return@withLock
+        _recursos.value = EstadoRecursosSesion.Preparando
+        try {
+            liberar()
+            if (uid == null) {
+                _recursos.value = EstadoRecursosSesion.SinSesion
+            } else {
+                val apertura = administrador.abrir(uid)
+                val contenedor = ContenedorSesionUsuario(administrador, apertura, preferencias)
+                activo = contenedor
+                if ((auth.sesion.value as? EstadoSesion.Autenticado)?.usuario?.uid == uid) {
+                    _recursos.value = EstadoRecursosSesion.Disponible(contenedor)
+                } else liberar()
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { _recursos.value = EstadoRecursosSesion.Error }
+    }
+    fun reintentar() { viewModelScope.launch { reconciliar() } }
+    fun cerrarSesion() {
+        if (cerrando || auth.formulario.value.procesando) return
+        cerrando = true
+        _recursos.value = EstadoRecursosSesion.Preparando
+        viewModelScope.launch {
+            try {
+                mutex.withLock { liberar() }
+                auth.cerrarSesion()
+                auth.formulario.first { !it.procesando }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                _recursos.value = EstadoRecursosSesion.Error
+                cerrando = false
+                return@launch
+            }
+            cerrando = false
+            reconciliar()
+        }
+    }
+    override fun onCleared() {
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            mutex.withLock { liberar() }
+        }
+    }
+}

@@ -13,7 +13,7 @@ import com.example.recordatoriocontextuales.model.*
 import com.example.recordatoriocontextuales.ui.viewmodel.ConfiguracionViewModel
 
 @Composable
-fun ConfiguracionRoute(viewModel: ConfiguracionViewModel, onVolver: () -> Unit) {
+fun ConfiguracionRoute(viewModel: ConfiguracionViewModel, onCerrarSesion: (() -> Unit)? = null, onVolver: () -> Unit) {
     val preferencias by viewModel.preferencias.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val guardando by viewModel.guardando.collectAsStateWithLifecycle()
@@ -23,7 +23,7 @@ fun ConfiguracionRoute(viewModel: ConfiguracionViewModel, onVolver: () -> Unit) 
     ConfiguracionScreen(preferencias, viewModel::cambiarModoOscuro,
         viewModel::cambiarMostrarCompletados, viewModel::cambiarOrden, onVolver,
         error = error, guardando = guardando, pendientes = pendientes,
-        sincronizando = sincronizando, mensajeSync = mensajeSync, onSincronizar = viewModel::sincronizarAhora, servicioRemoto = viewModel.servicioRemoto)
+        sincronizando = sincronizando, mensajeSync = mensajeSync, onSincronizar = viewModel::sincronizarAhora, servicioRemoto = viewModel.servicioRemoto, servicioDisponible = viewModel.servicioDisponible, onCerrarSesion = onCerrarSesion)
 }
 
 @Composable
@@ -40,7 +40,9 @@ fun ConfiguracionScreen(
     sincronizando: Boolean = false,
     mensajeSync: String? = null,
     onSincronizar: (() -> Unit)? = null,
-    servicioRemoto: String = "Servicio remoto simulado"
+    servicioRemoto: String = "Servicio remoto simulado",
+    servicioDisponible: Boolean = true,
+    onCerrarSesion: (() -> Unit)? = null
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -67,12 +69,17 @@ fun ConfiguracionScreen(
             Text("Sincronización", style = MaterialTheme.typography.titleLarge)
             Text(servicioRemoto)
             Text("Operaciones pendientes: $pendientes")
-            Button(onClick = onSincronizar, enabled = !sincronizando,
+            Button(onClick = onSincronizar, enabled = !sincronizando && servicioDisponible,
                 modifier = Modifier.fillMaxWidth()) {
                 Text(if (sincronizando) "Sincronizando..." else "Sincronizar ahora")
             }
             if (sincronizando) LinearProgressIndicator(Modifier.fillMaxWidth())
             mensajeSync?.let { Text(it) }
+        }
+        if (onCerrarSesion != null) {
+            var confirmar by remember { mutableStateOf(false) }
+            OutlinedButton(onClick = { confirmar = true }) { Text("Cerrar sesión") }
+            if (confirmar) AlertDialog(onDismissRequest = { confirmar = false }, title = { Text("¿Cerrar sesión?") }, text = { Text("Tus recordatorios permanecerán guardados.") }, confirmButton = { TextButton(onClick = { confirmar = false; onCerrarSesion() }) { Text("Cerrar sesión") } }, dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Cancelar") } })
         }
         OutlinedButton(onClick = onVolver, enabled = !guardando) { Text("Volver al listado") }
     }
