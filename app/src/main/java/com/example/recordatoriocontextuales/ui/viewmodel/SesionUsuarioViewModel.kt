@@ -23,6 +23,8 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
     private val administrador = AdministradorBasesUsuario(context.applicationContext)
     private val preferencias = PreferenciasRepository(context.applicationContext)
     private val mutex = Mutex()
+    private var poseeRecursos = false
+    private companion object { val bloqueoProceso = Mutex() }
     private var activo: ContenedorSesionUsuario? = null
     private var cerrando = false
     private var destruido = false
@@ -37,6 +39,10 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
         activo?.cerrar()
         activo = null
         administrador.liberar()
+        if (poseeRecursos) {
+            poseeRecursos = false
+            bloqueoProceso.unlock()
+        }
     }
     private suspend fun reconciliar() = mutex.withLock {
         if (cerrando || destruido) return@withLock
@@ -49,6 +55,12 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
             if (uid == null) {
                 _recursos.value = EstadoRecursosSesion.SinSesion
             } else {
+                bloqueoProceso.lock()
+                poseeRecursos = true
+                if (destruido || cerrando || auth.generacion.value != generacion) {
+                    liberar()
+                    return@withLock
+                }
                 val apertura = administrador.abrir(uid)
                 val contenedor = ContenedorSesionUsuario(administrador, apertura, preferencias)
                 activo = contenedor
@@ -57,18 +69,24 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
                 } else { liberar(); _recursos.value = EstadoRecursosSesion.Preparando }
             }
         } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { _recursos.value = EstadoRecursosSesion.Error }
+        catch (e: Exception) {
+            try { liberar() } catch (cierre: Exception) { e.addSuppressed(cierre) }
+            _recursos.value = EstadoRecursosSesion.Error
+        }
     }
     fun reintentar() { viewModelScope.launch { reconciliar() } }
     fun cerrarSesion() {
         if (cerrando || auth.formulario.value.procesando) return
+        val generacionCierre = auth.generacion.value
         cerrando = true
         _recursos.value = EstadoRecursosSesion.Preparando
         viewModelScope.launch {
             try {
                 mutex.withLock { liberar() }
-                auth.cerrarSesion()
-                auth.formulario.first { !it.procesando }
+                if (auth.generacion.value == generacionCierre) {
+                    auth.cerrarSesion()
+                    auth.formulario.first { !it.procesando }
+                }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 _recursos.value = EstadoRecursosSesion.Error
