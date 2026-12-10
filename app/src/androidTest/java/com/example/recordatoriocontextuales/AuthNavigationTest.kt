@@ -1,6 +1,8 @@
 package com.example.recordatoriocontextuales
 
 import androidx.compose.ui.test.*
+import androidx.compose.ui.platform.LocalContext
+import com.example.recordatoriocontextuales.ui.viewmodel.SesionUsuarioViewModel
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -20,7 +22,9 @@ class AuthNavigationTest {
         compose.setContent {
             RecordatorioContextualesTheme {
                 val vm: AuthViewModel = viewModel(factory = factory)
-                AuthGate(vm)
+                val context = LocalContext.current.applicationContext
+                val coordinador: SesionUsuarioViewModel = viewModel(factory = viewModelFactory { initializer { SesionUsuarioViewModel(context, vm) } })
+                AuthGate(vm, coordinador)
             }
         }
     }

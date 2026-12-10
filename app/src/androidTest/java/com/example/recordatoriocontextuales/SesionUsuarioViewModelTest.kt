@@ -18,7 +18,7 @@ import org.junit.Assert.*
 import java.util.UUID
 
 class SesionUsuarioViewModelTest {
-    @Test fun cambioCuentaYPersistencia() = runBlocking {
+    @Test fun cambioCuentaYPersistencia(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val a = UUID.randomUUID().toString() + "@example.com"
         val b = UUID.randomUUID().toString() + "@example.com"
