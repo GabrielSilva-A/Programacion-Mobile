@@ -1,6 +1,8 @@
 package com.example.recordatoriocontextuales
 
 import androidx.compose.ui.test.*
+import androidx.compose.ui.platform.LocalContext
+import com.example.recordatoriocontextuales.ui.viewmodel.SesionUsuarioViewModel
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -22,7 +24,9 @@ class AuthGateTest {
         compose.setContent {
             RecordatorioContextualesTheme {
                 val vm: AuthViewModel = viewModel(factory = factory)
-                AuthGate(vm)
+                val context = LocalContext.current.applicationContext
+                val coordinador: SesionUsuarioViewModel = viewModel(factory = viewModelFactory { initializer { SesionUsuarioViewModel(context, vm) } })
+                AuthGate(vm, coordinador)
             }
         }
     }
@@ -31,18 +35,20 @@ class AuthGateTest {
         compose.onNodeWithText("Iniciar sesión").assertExists()
         compose.onNodeWithText("Mis recordatorios").assertDoesNotExist()
     }
-    @Test fun recuperaSesionSinAbrirRoom() {
+    private fun esperarListado() {
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Configuración").fetchSemanticsNodes().isNotEmpty() }
+    }
+    @Test fun recuperaSesionAbriendoRoom() {
         mostrar(QaAuthRepository(UsuarioAutenticado("qa", "a@example.com")))
-        compose.onNodeWithText("Sesión iniciada").assertExists()
-        compose.onNodeWithText("a@example.com").assertExists()
-        compose.onNodeWithText("Mis recordatorios").assertDoesNotExist()
+        esperarListado()
+        compose.onNodeWithText("Configuración").assertExists()
     }
     @Test fun loginCambiaContenido() {
         mostrar(QaAuthRepository())
         compose.onNodeWithText("Correo electrónico").performTextInput("a@example.com")
         compose.onNodeWithText("Contraseña").performTextInput("123456")
         compose.onNodeWithText("Iniciar sesión").performScrollTo().performClick()
-        compose.onNodeWithText("Sesión iniciada").assertExists()
+        esperarListado()
         compose.onNodeWithText("Iniciar sesión").assertDoesNotExist()
     }
     @Test fun errorBloqueaAccesoYPermiteReintento() {
@@ -62,15 +68,17 @@ class AuthGateTest {
     }
     @Test fun cierreRegresaAlLoginYOtraIdentidad() {
         mostrar(QaAuthRepository(UsuarioAutenticado("a", "a@example.com")))
+        esperarListado()
+        compose.onNodeWithText("Configuración").performClick()
         compose.onNodeWithTag("cerrar_sesion").performScrollTo().performClick()
         compose.onNodeWithTag("confirmar_cierre").performClick()
-        compose.onNodeWithText("Iniciar sesión").assertExists()
-        compose.onNodeWithText("Sesión iniciada").assertDoesNotExist()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Iniciar sesión").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Configuración").assertDoesNotExist()
         compose.onNodeWithText("a@example.com").assertDoesNotExist()
         compose.onNodeWithText("Correo electrónico").performTextInput("b@example.com")
         compose.onNodeWithText("Contraseña").performTextInput("123456")
         compose.onNodeWithText("Iniciar sesión").performScrollTo().performClick()
-        compose.onNodeWithText("b@example.com").assertExists()
+        esperarListado()
         compose.onNodeWithText("a@example.com").assertDoesNotExist()
         compose.onNodeWithText("¿Cerrar sesión?").assertDoesNotExist()
     }

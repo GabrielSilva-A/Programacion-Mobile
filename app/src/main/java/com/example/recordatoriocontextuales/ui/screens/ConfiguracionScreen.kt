@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,8 +79,8 @@ fun ConfiguracionScreen(
         }
         if (onCerrarSesion != null) {
             var confirmar by remember { mutableStateOf(false) }
-            OutlinedButton(onClick = { confirmar = true }) { Text("Cerrar sesión") }
-            if (confirmar) AlertDialog(onDismissRequest = { confirmar = false }, title = { Text("¿Cerrar sesión?") }, text = { Text("Tus recordatorios permanecerán guardados.") }, confirmButton = { TextButton(onClick = { confirmar = false; onCerrarSesion() }) { Text("Cerrar sesión") } }, dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Cancelar") } })
+            OutlinedButton(onClick = { confirmar = true }, modifier = Modifier.testTag("cerrar_sesion")) { Text("Cerrar sesión") }
+            if (confirmar) AlertDialog(onDismissRequest = { confirmar = false }, title = { Text("¿Cerrar sesión?") }, text = { Text("Tus recordatorios permanecerán guardados.") }, confirmButton = { TextButton(onClick = { confirmar = false; onCerrarSesion() }, modifier = Modifier.testTag("confirmar_cierre")) { Text("Cerrar sesión") } }, dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Cancelar") } })
         }
         OutlinedButton(onClick = onVolver, enabled = !guardando) { Text("Volver al listado") }
     }

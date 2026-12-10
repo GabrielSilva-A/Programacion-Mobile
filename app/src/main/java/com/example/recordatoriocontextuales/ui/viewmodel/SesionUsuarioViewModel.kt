@@ -25,6 +25,7 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
     private val mutex = Mutex()
     private var activo: ContenedorSesionUsuario? = null
     private var cerrando = false
+    private var destruido = false
     private val _recursos = MutableStateFlow<EstadoRecursosSesion>(EstadoRecursosSesion.Preparando)
     val recursos = _recursos.asStateFlow()
     init {
@@ -38,7 +39,7 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
         administrador.liberar()
     }
     private suspend fun reconciliar() = mutex.withLock {
-        if (cerrando) return@withLock
+        if (cerrando || destruido) return@withLock
         val uid = (auth.sesion.value as? EstadoSesion.Autenticado)?.usuario?.uid
         if (uid != null && activo?.uid == uid && _recursos.value is EstadoRecursosSesion.Disponible) return@withLock
         _recursos.value = EstadoRecursosSesion.Preparando
@@ -50,9 +51,9 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
                 val apertura = administrador.abrir(uid)
                 val contenedor = ContenedorSesionUsuario(administrador, apertura, preferencias)
                 activo = contenedor
-                if ((auth.sesion.value as? EstadoSesion.Autenticado)?.usuario?.uid == uid) {
+                if (!destruido && !cerrando && (auth.sesion.value as? EstadoSesion.Autenticado)?.usuario?.uid == uid) {
                     _recursos.value = EstadoRecursosSesion.Disponible(contenedor)
-                } else liberar()
+                } else { liberar(); _recursos.value = EstadoRecursosSesion.Preparando }
             }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) { _recursos.value = EstadoRecursosSesion.Error }
@@ -78,8 +79,11 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
         }
     }
     override fun onCleared() {
+        destruido = true
+        _recursos.value = EstadoRecursosSesion.Preparando
         CoroutineScope(Dispatchers.Main.immediate).launch {
-            mutex.withLock { liberar() }
+            try { mutex.withLock { liberar() } }
+            catch (e: Exception) { android.util.Log.e("SesionUsuario", "Error al liberar recursos", e) }
         }
     }
 }
