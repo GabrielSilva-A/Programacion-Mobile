@@ -68,6 +68,7 @@ dependencies {
     // Actividad 4 - Firebase
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
     implementation(libs.kotlinx.coroutines.play.services)
 
     // Actividad 3 - Servicio remoto
