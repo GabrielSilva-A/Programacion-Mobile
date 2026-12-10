@@ -27,16 +27,5 @@ abstract class RecordatoriosDatabase : RoomDatabase() {
                 NombreBaseDatosUsuario.generar(uid)
             ).addMigrations(MIGRATION_1_2).build()
 
-        // Acceso histórico: se conserva para regresión, no para sesiones autenticadas.
-        @Volatile private var instancia: RecordatoriosDatabase? = null
-
-        fun obtener(context: Context): RecordatoriosDatabase =
-            instancia ?: synchronized(this) {
-                instancia ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    RecordatoriosDatabase::class.java,
-                    "recordatorios.db"
-                ).addMigrations(MIGRATION_1_2).build().also { instancia = it }
-            }
     }
 }

@@ -1,6 +1,8 @@
 package com.example.recordatoriocontextuales
 
 import android.os.Bundle
+import com.example.recordatoriocontextuales.data.local.obtener
+import com.example.recordatoriocontextuales.data.sync.obtener
 import com.example.recordatoriocontextuales.data.preferences.PreferenciasRepository
 import com.example.recordatoriocontextuales.data.sync.RepositorioSincronizacion
 import com.example.recordatoriocontextuales.data.remote.ConfiguracionRemota

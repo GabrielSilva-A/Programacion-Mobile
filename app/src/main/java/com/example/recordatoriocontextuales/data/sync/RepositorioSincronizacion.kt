@@ -1,9 +1,7 @@
 package com.example.recordatoriocontextuales.data.sync
 
-import android.content.Context
 import com.example.recordatoriocontextuales.data.local.AdministradorBasesUsuario
 import com.example.recordatoriocontextuales.data.local.RecordatoriosDatabase
-import com.example.recordatoriocontextuales.data.remote.ConfiguracionRemota
 import com.example.recordatoriocontextuales.data.remote.ResultadoRemoto
 import kotlinx.coroutines.flow.map
 
@@ -13,7 +11,7 @@ sealed interface EstadoServicioRemoto {
 }
 
 /** La cola siempre pertenece a la base recibida; el motor remoto es opcional. */
-class RepositorioSincronizacion private constructor(
+class RepositorioSincronizacion internal constructor(
     database: RecordatoriosDatabase,
     private val motor: SincronizadorRecordatorios?
 ) : SincronizacionRepository {
@@ -38,16 +36,5 @@ class RepositorioSincronizacion private constructor(
             return RepositorioSincronizacion(apertura.database, null)
         }
 
-        // Compatibilidad histórica temporal; no utilizar desde sesiones autenticadas.
-        @Volatile private var instancia: RepositorioSincronizacion? = null
-        fun obtener(context: Context): RepositorioSincronizacion =
-            instancia ?: synchronized(this) {
-                instancia ?: RecordatoriosDatabase.obtener(context).let { database ->
-                    RepositorioSincronizacion(
-                        database,
-                        SincronizadorRecordatorios(database, ConfiguracionRemota.crearApi(context.applicationContext))
-                    )
-                }.also { instancia = it }
-            }
     }
 }
