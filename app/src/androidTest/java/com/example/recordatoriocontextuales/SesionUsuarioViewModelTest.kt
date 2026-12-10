@@ -8,7 +8,6 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.recordatoriocontextuales.data.auth.QaAuthRepository
-import com.example.recordatoriocontextuales.data.local.NombreBaseDatosUsuario
 import com.example.recordatoriocontextuales.model.Categoria
 import com.example.recordatoriocontextuales.model.Prioridad
 import com.example.recordatoriocontextuales.ui.viewmodel.*

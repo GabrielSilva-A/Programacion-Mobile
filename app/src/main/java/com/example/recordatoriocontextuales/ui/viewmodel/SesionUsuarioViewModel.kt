@@ -23,8 +23,10 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
     private val administrador = AdministradorBasesUsuario(context.applicationContext)
     private val preferencias = PreferenciasRepository(context.applicationContext)
     private val mutex = Mutex()
-    private var poseeRecursos = false
-    private companion object { val bloqueoProceso = Mutex() }
+    private companion object {
+        val bloqueoProceso = Mutex()
+        var propietario: SesionUsuarioViewModel? = null
+    }
     private var activo: ContenedorSesionUsuario? = null
     private var cerrando = false
     private var destruido = false
@@ -35,14 +37,12 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
             combine(auth.sesion, auth.generacion) { _, _ -> Unit }.collect { reconciliar() }
         }
     }
-    private suspend fun liberar() {
+    private suspend fun liberar() = bloqueoProceso.withLock { liberarInterno() }
+    private suspend fun liberarInterno() {
         activo?.cerrar()
         activo = null
         administrador.liberar()
-        if (poseeRecursos) {
-            poseeRecursos = false
-            bloqueoProceso.unlock()
-        }
+        if (propietario === this) propietario = null
     }
     private suspend fun reconciliar() = mutex.withLock {
         if (cerrando || destruido) return@withLock
@@ -55,10 +55,15 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
             if (uid == null) {
                 _recursos.value = EstadoRecursosSesion.SinSesion
             } else {
-                bloqueoProceso.lock()
-                poseeRecursos = true
+                bloqueoProceso.withLock {
+                propietario?.takeIf { it !== this }?.let { anterior ->
+                    anterior.destruido = true
+                    anterior._recursos.value = EstadoRecursosSesion.Preparando
+                    anterior.liberarInterno()
+                }
+                propietario = this
                 if (destruido || cerrando || auth.generacion.value != generacion) {
-                    liberar()
+                    liberarInterno()
                     return@withLock
                 }
                 val apertura = administrador.abrir(uid)
@@ -66,7 +71,8 @@ internal class SesionUsuarioViewModel(context: Context, private val auth: AuthVi
                 activo = contenedor
                 if (!destruido && !cerrando && auth.generacion.value == generacion && (auth.sesion.value as? EstadoSesion.Autenticado)?.usuario?.uid == uid) {
                     _recursos.value = EstadoRecursosSesion.Disponible(contenedor, generacion)
-                } else { liberar(); _recursos.value = EstadoRecursosSesion.Preparando }
+                } else { liberarInterno(); _recursos.value = EstadoRecursosSesion.Preparando }
+                }
             }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
