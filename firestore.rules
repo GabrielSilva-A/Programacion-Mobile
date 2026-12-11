@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/reminders/{reminderId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && reminderId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+        && request.resource.data.keys().hasAll(['titulo','descripcion','categoria','prioridad','estado'])
+        && request.resource.data.keys().hasOnly(['titulo','descripcion','categoria','prioridad','estado','fechaVencimiento','latitud','longitud','descripcionUbicacion','aviso'])
+        && request.resource.data.titulo is string
+        && request.resource.data.titulo.size() >= 4
+        && request.resource.data.descripcion is string
+        && request.resource.data.descripcion.size() <= 200
+        && request.resource.data.categoria in ['Personal','Trabajo','Salud','Estudios']
+        && request.resource.data.prioridad in ['Baja','Media','Alta']
+        && request.resource.data.estado in ['Pendiente','En curso','Completado'];
+    }
+  }
+}
