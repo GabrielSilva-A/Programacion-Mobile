@@ -1,5 +1,6 @@
 package com.example.recordatoriocontextuales.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -11,7 +12,8 @@ data class OperacionPendienteEntity(
     val tipo: String,
     val contenido: String? = null,
     val intentos: Int = 0,
-    val ultimoError: String? = null
+    val ultimoError: String? = null,
+    @ColumnInfo(defaultValue = "''") val uuid: String = ""
 )
 
 enum class TipoOperacion { CREAR, ACTUALIZAR, ELIMINAR }

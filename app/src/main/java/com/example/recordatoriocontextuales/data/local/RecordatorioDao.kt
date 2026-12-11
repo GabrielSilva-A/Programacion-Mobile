@@ -17,6 +17,9 @@ interface RecordatorioDao {
     @Query("UPDATE recordatorios SET sincronizado = 1 WHERE id = :id AND NOT EXISTS (SELECT 1 FROM operaciones_pendientes WHERE recordatorioId = :id)")
     suspend fun confirmarSiSinPendientes(id: Int): Int
 
+    @Query("SELECT * FROM recordatorios WHERE uuid = :uuid")
+    suspend fun obtenerPorUuid(uuid: String): RecordatorioEntity?
+
     @Insert
     suspend fun insertar(recordatorio: RecordatorioEntity): Long
 

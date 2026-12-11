@@ -36,7 +36,7 @@ class RoomRecordatorioRepository(private val database: RecordatoriosDatabase) : 
             check(id in 1L..Int.MAX_VALUE.toLong()) { "Identificador fuera de rango" }
             val creado = entidad.copy(id = id.toInt()).toDomain()
             pendientes.insertar(OperacionPendienteEntity(recordatorioId = creado.id,
-                tipo = TipoOperacion.CREAR.name, contenido = gson.toJson(creado.toDto())))
+                uuid = entidad.uuid, tipo = TipoOperacion.CREAR.name, contenido = gson.toJson(creado.toDto())))
             creado
         }
     }
@@ -47,16 +47,18 @@ class RoomRecordatorioRepository(private val database: RecordatoriosDatabase) : 
         require(recordatorio.descripcion.length <= 200) { "La descripción no puede superar los 200 caracteres" }
         val actualizado = recordatorio.copy(titulo = titulo, sincronizado = false)
         return database.withTransaction {
-            if (dao.actualizar(actualizado.toEntity()) != 1) return@withTransaction false
+            val anterior = dao.obtenerPorId(actualizado.id) ?: return@withTransaction false
+            if (dao.actualizar(actualizado.toEntity().copy(uuid = anterior.uuid)) != 1) return@withTransaction false
             pendientes.insertar(OperacionPendienteEntity(recordatorioId = actualizado.id,
-                tipo = TipoOperacion.ACTUALIZAR.name, contenido = gson.toJson(actualizado.toDto())))
+                uuid = anterior.uuid, tipo = TipoOperacion.ACTUALIZAR.name, contenido = gson.toJson(actualizado.toDto())))
             true
         }
     }
 
     override suspend fun eliminar(id: Int): Boolean = database.withTransaction {
+        val anterior = dao.obtenerPorId(id) ?: return@withTransaction false
         if (dao.eliminar(id) != 1) return@withTransaction false
-        pendientes.insertar(OperacionPendienteEntity(recordatorioId = id, tipo = TipoOperacion.ELIMINAR.name))
+        pendientes.insertar(OperacionPendienteEntity(recordatorioId = id, uuid = anterior.uuid, tipo = TipoOperacion.ELIMINAR.name))
         true
     }
 }

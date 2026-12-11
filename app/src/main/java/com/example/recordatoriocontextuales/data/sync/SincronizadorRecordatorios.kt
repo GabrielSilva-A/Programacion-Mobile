@@ -76,7 +76,9 @@ class SincronizadorRecordatorios(
                         pendientes.eliminar(op.id)
                         if (entidad != null && !pendientes.existenPara(op.recordatorioId)) {
                             // No recrear un registro eliminado localmente.
-                            database.recordatorioDao().actualizar(entidad)
+                            database.recordatorioDao().obtenerPorId(entidad.id)?.let { local ->
+                                database.recordatorioDao().actualizar(entidad.copy(uuid = local.uuid))
+                            }
                         }
                         database.recordatorioDao().confirmarSiSinPendientes(op.recordatorioId)
                     }
@@ -126,7 +128,7 @@ class SincronizadorRecordatorios(
                         if (pendientes.existenPara(entidad.id)) continue
                         val local = dao.obtenerPorId(entidad.id)
                         if (local != null && !local.sincronizado) continue
-                        if (local == null) dao.insertar(entidad) else dao.actualizar(entidad)
+                        if (local == null) dao.insertar(entidad) else dao.actualizar(entidad.copy(uuid = local.uuid))
                         cantidad++
                     }
                     cantidad
