@@ -30,8 +30,8 @@ abstract class RecordatoriosDatabase : RoomDatabase() {
                 }
                 for (id in ids) {
                     val uuid = java.util.UUID.randomUUID().toString()
-                    db.execSQL("UPDATE recordatorios SET uuid = ? WHERE id = ?", arrayOf(uuid, id))
-                    db.execSQL("UPDATE operaciones_pendientes SET uuid = ? WHERE recordatorioId = ?", arrayOf(uuid, id))
+                    db.execSQL("UPDATE recordatorios SET uuid = ? WHERE id = ?", arrayOf<Any>(uuid, id))
+                    db.execSQL("UPDATE operaciones_pendientes SET uuid = ? WHERE recordatorioId = ?", arrayOf<Any>(uuid, id))
                 }
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_recordatorios_uuid ON recordatorios(uuid)")
             }
