@@ -44,6 +44,20 @@ internal class ContenedorSesionUsuario @MainThread constructor(
     internal val sincronizacion = SincronizacionRepositoryProtegido(
         RepositorioSincronizacion.paraUsuario(apertura), control
     )
+    init {
+        if (sincronizacion.servicioDisponible) {
+            control.crearScopeHijo().launch {
+                while (isActive) {
+                    try {
+                        val resultado = sincronizacion.sincronizar()
+                        if (resultado.error == null) sincronizacion.consultarRemoto()
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { android.util.Log.w("Sync", "Sincronizacion pendiente", e) }
+                    delay(15_000)
+                }
+            }
+        }
+    }
     private val factory = viewModelFactory {
         initializer {
             val scope = control.crearScopeHijo()
@@ -54,7 +68,7 @@ internal class ContenedorSesionUsuario @MainThread constructor(
             val scope = control.crearScopeHijo()
             try {
                 ConfiguracionViewModel(preferencias, sincronizacion,
-                    "Servicio remoto aún no habilitado", scope)
+                    if (sincronizacion.servicioDisponible) "Cloud Firestore" else "Servicio remoto aún no habilitado", scope)
             } catch (e: Exception) { scope.cancel(); throw e }
         }
     }

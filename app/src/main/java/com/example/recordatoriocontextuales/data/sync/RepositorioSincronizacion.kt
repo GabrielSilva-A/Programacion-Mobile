@@ -13,27 +13,28 @@ sealed interface EstadoServicioRemoto {
 /** La cola siempre pertenece a la base recibida; el motor remoto es opcional. */
 class RepositorioSincronizacion internal constructor(
     database: RecordatoriosDatabase,
-    private val motor: SincronizadorRecordatorios?
+    private val motor: SincronizadorRecordatorios?,
+    private val firestore: MotorFirestore? = null
 ) : SincronizacionRepository {
     override val pendientes = database.operacionPendienteDao().observarTodas().map { it.size }
     override val estadoServicio: EstadoServicioRemoto =
-        if (motor == null) EstadoServicioRemoto.NoDisponible else EstadoServicioRemoto.Disponible
+        if (motor == null && firestore == null) EstadoServicioRemoto.NoDisponible else EstadoServicioRemoto.Disponible
 
     override suspend fun sincronizar(): ResultadoSincronizacion =
-        motor?.sincronizar() ?: ResultadoSincronizacion(
+        firestore?.sincronizar() ?: motor?.sincronizar() ?: ResultadoSincronizacion(
             confirmadas = 0,
             error = "Servicio remoto aún no habilitado",
             reintentable = false
         )
 
     override suspend fun consultarRemoto(): ResultadoRemoto<Int> =
-        motor?.consultarRemoto() ?: ResultadoRemoto.NoDisponible
+        firestore?.consultarRemoto() ?: motor?.consultarRemoto() ?: ResultadoRemoto.NoDisponible
 
     companion object {
         fun paraUsuario(apertura: AdministradorBasesUsuario.Apertura): RepositorioSincronizacion {
             check(apertura.database.isOpen) { "La apertura debe estar activa" }
             // No construir Retrofit ni el servidor simulado para cuentas autenticadas.
-            return RepositorioSincronizacion(apertura.database, null)
+            return RepositorioSincronizacion(apertura.database, null, crearMotorFirestore(apertura))
         }
 
     }
