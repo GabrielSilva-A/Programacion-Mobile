@@ -24,7 +24,7 @@ Versión: 1.4.0 (versionCode 4).
 Release firmado: 15/15 validaciones manuales aprobadas según el desarrollador: compilación, firma y verificación, instalación, inicio, autenticación, persistencia de datos, recuperación Firestore, creación, modificación, eliminación, creación offline, reconexión, aislamiento y persistencia de sesión.
 Pixel 6 Android 17. Optimización Release deshabilitada en 77c68a9 para resolver el cierre observado por IllegalAccessError; causa interna exacta no determinada.
 Simulador de reglas: lectura propia permitida; anónima y ajena denegadas (resultados previos informados).
-Pendiente: registrar hash y evidencia de firma del APK definitivo, fecha de validación Release y pruebas omitidas si las hubiera.
+Evidencias del APK definitivo registradas abajo. Pendiente documental: confirmar pruebas omitidas si las hubiera y fecha exacta de ejecución de las pruebas manuales Release.
 Nunca subir claves ni contraseñas al repositorio.
 
 ### Auditoría de reglas Firestore — 2026-12-12
@@ -39,3 +39,15 @@ Resultados informados por el desarrollador mediante el simulador: 15/15 aprobado
 
 Tres casos adicionales aprobados: rechazo de título inválido, categoría inválida y UUID inválido.
 No se modificaron las reglas ni los datos reales durante esta actualización documental. La revisión estática identificó validación incompleta de tipos opcionales y rangos de coordenadas; quedan como mejoras pendientes, no cubiertas por estos 15 escenarios. Los resultados del simulador fueron comunicados por el desarrollador, no ejecutados independientemente desde GitHub.
+
+### Evidencia del APK firmado definitivo — 2026-12-12
+Resultados de PowerShell y apksigner aportados por el desarrollador.
+- Archivo: app/release/app-release.apk
+- Versión 1.4.0, versionCode 4 (configuración del proyecto).
+- Tamaño: 37636081 bytes.
+- Última modificación local: 2026-12-12 00:12:52.
+- SHA256 del archivo: 1D7577BFDA9314FAF96631970633293CB6DCFF8830BA2151ED0DE808C6CA91BE
+- apksigner (build-tools 36.0.0): Verifies; esquema v2 verdadero; v1, v3, v3.1 y v4 falsos; un firmante; RSA 2048 bits.
+- SHA256 del certificado: ec9dc68c455753572ddd3d5f893839d9c4f878f40495a64d635c3f0367462dc9
+- Advertencias Java de acceso nativo no bloqueantes.
+- Bloque 4: validaciones previstas y evidencias de distribución completadas según resultados informados. El APK no fue inspeccionado independientemente desde GitHub. Las mejoras de seguridad opcionales y la confirmación de skipped quedan documentadas como limitaciones.
