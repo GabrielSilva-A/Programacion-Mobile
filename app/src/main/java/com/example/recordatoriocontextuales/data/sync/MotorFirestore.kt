@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
 
 internal class MotorFirestore(
     private val db: RecordatoriosDatabase,
-    private val remoto: FirestoreRecordatoriosRepository
+    private val remoto: FuenteFirestore
 ) {
     private val mutex = Mutex()
     private val dao = db.recordatorioDao()

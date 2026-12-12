@@ -21,8 +21,8 @@ android {
         applicationId = "com.example.recordatoriocontextuales"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "1.4.0"
         buildConfigField("String", "REMOTE_BASE_URL", "\"\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
