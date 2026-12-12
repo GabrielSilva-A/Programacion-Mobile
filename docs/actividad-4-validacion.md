@@ -24,5 +24,18 @@ Versión: 1.4.0 (versionCode 4).
 Release firmado: 15/15 validaciones manuales aprobadas según el desarrollador: compilación, firma y verificación, instalación, inicio, autenticación, persistencia de datos, recuperación Firestore, creación, modificación, eliminación, creación offline, reconexión, aislamiento y persistencia de sesión.
 Pixel 6 Android 17. Optimización Release deshabilitada en 77c68a9 para resolver el cierre observado por IllegalAccessError; causa interna exacta no determinada.
 Simulador de reglas: lectura propia permitida; anónima y ajena denegadas (resultados previos informados).
-Pendiente: validar reglas de creación, actualización y eliminación, registrar hash y evidencia de firma del APK definitivo, fecha de validación y pruebas omitidas si las hubiera.
+Pendiente: registrar hash y evidencia de firma del APK definitivo, fecha de validación Release y pruebas omitidas si las hubiera.
 Nunca subir claves ni contraseñas al repositorio.
+
+### Auditoría de reglas Firestore — 2026-12-12
+Resultados informados por el desarrollador mediante el simulador: 15/15 aprobados.
+
+| Operación | Propietario | Otro usuario | Sin autenticar |
+| --- | --- | --- | --- |
+| Lectura | Permitida | Denegada | Denegada |
+| Creación | Permitida | Denegada | Denegada |
+| Actualización | Permitida | Denegada | Denegada |
+| Eliminación | Permitida | Denegada | Denegada |
+
+Tres casos adicionales aprobados: rechazo de título inválido, categoría inválida y UUID inválido.
+No se modificaron las reglas ni los datos reales durante esta actualización documental. La revisión estática identificó validación incompleta de tipos opcionales y rangos de coordenadas; quedan como mejoras pendientes, no cubiertas por estos 15 escenarios. Los resultados del simulador fueron comunicados por el desarrollador, no ejecutados independientemente desde GitHub.
