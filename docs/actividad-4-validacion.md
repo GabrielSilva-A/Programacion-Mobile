@@ -1,16 +1,28 @@
 # Actividad 4 — Registro de validación
 
-## Bloque 3
+## Bloque 3 — Sincronización
 Pruebas manuales informadas por el desarrollador: 10/10 aprobadas.
 - Sincronización inicial, creación, modificación y eliminación online.
 - Creación y modificación offline, reconexión automática, ausencia de duplicados.
 - Aislamiento de cuentas y recuperación desde un segundo emulador.
-Compilación y QA previas: BUILD SUCCESSFUL (2m 21s).
-Simulador de reglas: lectura propia permitida; anónima y ajena denegadas.
 
-Pendiente: pruebas automatizadas específicas del motor, revisión de escrituras SDK pendientes al cerrar sesión y verificación del esquema Room v3 generado localmente.
+### Pruebas automatizadas QA
+Resultados de consola e informes XML aportados por el desarrollador:
+| Grupo | Clases | Pruebas registradas | Fallos | Errores |
+| --- | ---: | ---: | ---: | ---: |
+| Unitarias | 14 | 78 | 0 | 0 |
+| Instrumentadas | 15 | 74 | 0 | 0 |
+| Total | 29 | 152 | 0 | 0 |
 
-## Bloque 4
-Versión propuesta: 1.4.0 (versionCode 4).
-Pendiente: validar reglas de escritura, generar APK firmado con clave local, instalar y probar release, registrar fecha y evidencias.
+La salida compartida no muestra los valores de skipped. Ejecución específica MotorFirestoreTest: BUILD SUCCESSFUL (1m 3s), siete casos registrados sin fallos ni errores. Regresión instrumentada: BUILD SUCCESSFUL (1m 53s), Pixel 7 Android 15. Unitarias: BUILD SUCCESSFUL (2s), tareas UP-TO-DATE.
+Commit de pruebas: 4940e366ad773b23dbb903cbceeea416326de607.
+Esquema Room v3 incorporado en b0866a58.
+La fuente Firestore simulada permite comprobar reintentos y cancelación de corrutinas; no demuestra que el SDK cancele una escritura remota ya iniciada.
+
+## Bloque 4 — Seguridad y distribución
+Versión: 1.4.0 (versionCode 4).
+Release firmado: 15/15 validaciones manuales aprobadas según el desarrollador: compilación, firma y verificación, instalación, inicio, autenticación, persistencia de datos, recuperación Firestore, creación, modificación, eliminación, creación offline, reconexión, aislamiento y persistencia de sesión.
+Pixel 6 Android 17. Optimización Release deshabilitada en 77c68a9 para resolver el cierre observado por IllegalAccessError; causa interna exacta no determinada.
+Simulador de reglas: lectura propia permitida; anónima y ajena denegadas (resultados previos informados).
+Pendiente: validar reglas de creación, actualización y eliminación, registrar hash y evidencia de firma del APK definitivo, fecha de validación y pruebas omitidas si las hubiera.
 Nunca subir claves ni contraseñas al repositorio.
